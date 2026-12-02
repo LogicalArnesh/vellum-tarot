@@ -23,6 +23,8 @@ const state = {
   noticeOk: localStorage.getItem(NOTICE_KEY) === "1",
   spreadLocked: false,
   aiStatus: "",
+  liveContext: {},
+  stats: { totalVisits: 0, totalReadings: 0 },
 };
 
 const el = {
@@ -177,14 +179,42 @@ function renderReading() {
     ? `<p class="warn-banner" role="alert">${escapeHtml(r.warning)}</p>`
     : "";
 
+  const pos = Math.round(Number(r.positivity) || 0);
+  const neg = Math.round(Number(r.negativity) || 0);
+  const moodBlock =
+    r.positivity != null || r.negativity != null
+      ? `<div class="explain-box mood-box">
+      <h2>Mood of the table</h2>
+      <p class="report-hint">Relative energy in this spread only — not a life score or prediction.</p>
+      <div class="mood-row"><span>Encouraging</span><div class="mood-track"><div class="mood-fill mood-pos" style="width:${pos}%"></div></div><span class="mood-pct">${pos}%</span></div>
+      <div class="mood-row"><span>Caution</span><div class="mood-track"><div class="mood-fill mood-neg" style="width:${neg}%"></div></div><span class="mood-pct">${neg}%</span></div>
+    </div>`
+      : "";
+
   const aiBlock = r.aiInterpretation
-    ? `<div class="explain-box"><h2>AI-assisted reading</h2><p class="report-hint">Interpretation of the cards already drawn. The model does not choose cards.</p>${String(r.aiInterpretation)
+    ? `<div class="explain-box"><h2>How the cards speak</h2><p class="report-hint">A human reading of the cards already drawn. The model never chooses the cards.</p>${String(r.aiInterpretation)
         .split("\n\n")
         .map((p) => `<p>${escapeHtml(p)}</p>`)
         .join("")}</div>`
     : state.aiStatus
       ? `<p class="report-status">${escapeHtml(state.aiStatus)}</p>`
       : "";
+
+  const conclusionBlock = r.conclusion
+    ? `<div class="explain-box conclusion-box">
+      <h2>In simple words</h2>
+      <p class="report-hint">The plain takeaway — no jargon.</p>
+      <p class="conclusion-text">${escapeHtml(r.conclusion)}</p>
+    </div>`
+    : "";
+
+  const futureBlock = r.futureOutlook
+    ? `<div class="explain-box future-box">
+      <h2>Looking ahead</h2>
+      <p class="report-hint">Tendencies if patterns continue — not fate. You can still change the path.</p>
+      <p>${escapeHtml(r.futureOutlook)}</p>
+    </div>`
+    : "";
 
   el.reading.hidden = false;
   el.reading.innerHTML = `
@@ -197,7 +227,10 @@ function renderReading() {
         .map((p) => `<p>${escapeHtml(p)}</p>`)
         .join("")}
     </div>
+    ${moodBlock}
     ${aiBlock}
+    ${conclusionBlock}
+    ${futureBlock}
     <h2>How the cards sit together</h2>
     ${r.narrative
       .split("\n\n")
@@ -296,6 +329,13 @@ function renderReading() {
           plain: r.plain,
           charts: r.charts,
           aiInterpretation: r.aiInterpretation || "",
+          interpretation: r.aiInterpretation || r.narrative || "",
+          conclusion: r.conclusion || "",
+          positivity: r.positivity ?? 50,
+          negativity: r.negativity ?? 50,
+          futureOutlook: r.futureOutlook || "",
+          advice: r.advice || "",
+          charts: r.charts || null,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -359,7 +399,7 @@ function bindNotice() {
 }
 
 async function tryAiInterpretation(reading) {
-  state.aiStatus = "Requesting AI interpretation…";
+  state.aiStatus = "Listening to the cards…";
   renderReading();
   try {
     const res = await fetch("/api/interpret", {
@@ -368,25 +408,56 @@ async function tryAiInterpretation(reading) {
       body: JSON.stringify({
         question: reading.question,
         spreadName: reading.spreadName,
-        draws: reading.draws.map((d) => ({
+        draws: (reading.draws || []).map((d) => ({
           position: d.position,
-          cardName: d.card.name,
+          cardName: d.card?.name || d.cardName,
           reversed: d.reversed,
           meaning: d.meaning,
         })),
+        context: state.liveContext || undefined,
       }),
     });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.interpretation) {
-      reading.aiInterpretation = data.interpretation;
-      state.aiStatus = "";
-    } else {
-      state.aiStatus = data.error || "AI interpretation unavailable (using built-in reading).";
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Interpretation failed");
+    reading.aiInterpretation = data.narrative || data.interpretation || "";
+    reading.conclusion = data.conclusion || reading.conclusion || "";
+    reading.positivity = data.positivity ?? reading.positivity;
+    reading.negativity = data.negativity ?? reading.negativity;
+    reading.futureOutlook = data.futureOutlook || "";
+    if (data.advice) reading.advice = data.advice;
+    state.aiStatus = "";
+    // persist for share when DB is configured
+    try {
+      const saveRes = await fetch("/api/save-reading", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: reading.question,
+          spreadName: reading.spreadName,
+          draws: reading.draws,
+          interpretation: reading.aiInterpretation,
+          conclusion: reading.conclusion,
+          positivity: reading.positivity,
+          negativity: reading.negativity,
+          futureOutlook: reading.futureOutlook,
+          advice: reading.advice,
+          charts: reading.charts,
+          context: state.liveContext || {},
+        }),
+      });
+      const saveData = await saveRes.json();
+      if (saveData?.shareToken) {
+        reading.shareToken = saveData.shareToken;
+        reading.sharePath = saveData.sharePath;
+      }
+    } catch {
+      /* optional */
     }
-  } catch {
-    state.aiStatus = "AI endpoint not reachable (using built-in reading).";
+    renderReading();
+  } catch (e) {
+    state.aiStatus = "Could not reach the interpretation service. Local reading still stands.";
+    renderReading();
   }
-  renderReading();
 }
 
 el.question?.addEventListener("input", () => {
@@ -407,6 +478,20 @@ document.getElementById("suggest-spread")?.addEventListener("click", () => {
 
 el.draw?.addEventListener("click", async () => {
   state.reading = drawSpread(state.spreadId, state.question);
+  // provisional mood until /api/interpret returns
+  {
+    const draws = state.reading.draws || [];
+    let pos = 0, neg = 0;
+    for (const d of draws) {
+      if (d.reversed) { neg += 1.1; pos += 0.35; }
+      else { pos += 1; neg += 0.25; }
+    }
+    const tot = pos + neg || 1;
+    state.reading.positivity = Math.round((pos / tot) * 100);
+    state.reading.negativity = Math.round((neg / tot) * 100);
+    state.reading.conclusion = state.reading.conclusion || "";
+    state.reading.futureOutlook = state.reading.futureOutlook || "";
+  }
   state.emailStatus = "";
   state.aiStatus = "";
   state.journal = [state.reading, ...state.journal].slice(0, 6);
@@ -422,3 +507,105 @@ renderSpreads();
 updateDrawLabel();
 renderReading();
 renderJournal();
+
+/* Live ambient context + visitor pulse */
+function sessionId() {
+  let id = localStorage.getItem("vellum-sid");
+  if (!id) {
+    id = "s_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem("vellum-sid", id);
+  }
+  return id;
+}
+
+async function measureNetSpeed() {
+  const t0 = performance.now();
+  try {
+    await fetch("/api/visit", { method: "GET", cache: "no-store" });
+    const ms = Math.max(1, performance.now() - t0);
+    return { latencyMs: Math.round(ms), label: ms < 120 ? "swift" : ms < 350 ? "steady" : "slow" };
+  } catch {
+    return { latencyMs: null, label: "unknown" };
+  }
+}
+
+async function loadLiveContext() {
+  const net = await measureNetSpeed();
+  let place = {};
+  try {
+    const geo = await fetch("https://ipapi.co/json/", { cache: "no-store" });
+    if (geo.ok) {
+      const g = await geo.json();
+      place = {
+        city: g.city,
+        region: g.region,
+        country: g.country_name,
+        latitude: g.latitude,
+        longitude: g.longitude,
+      };
+    }
+  } catch { /* optional */ }
+
+  let weather = {};
+  try {
+    if (place.latitude != null) {
+      const wurl = `https://api.open-meteo.com/v1/forecast?latitude=${place.latitude}&longitude=${place.longitude}&current=temperature_2m,weather_code`;
+      const wr = await fetch(wurl, { cache: "no-store" });
+      if (wr.ok) {
+        const w = await wr.json();
+        weather = {
+          temperatureC: w.current?.temperature_2m,
+          weatherCode: w.current?.weather_code,
+        };
+      }
+    }
+  } catch { /* optional */ }
+
+  const hour = new Date().getHours();
+  const mood =
+    hour < 6 ? "quiet night" : hour < 12 ? "morning light" : hour < 18 ? "daylight focus" : "evening wind-down";
+
+  state.liveContext = {
+    place: [place.city, place.region, place.country].filter(Boolean).join(", "),
+    city: place.city,
+    country: place.country,
+    weather: weather.temperatureC != null ? `${weather.temperatureC}°C` : "",
+    temperatureC: weather.temperatureC,
+    mood,
+    net: net,
+  };
+
+  // record visit
+  try {
+    const res = await fetch("/api/visit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        sessionId: sessionId(),
+        country: place.country,
+        city: place.city,
+      }),
+    });
+    const data = await res.json();
+    if (data) state.stats = { totalVisits: data.totalVisits || 0, totalReadings: data.totalReadings || 0 };
+  } catch { /* optional */ }
+
+  renderAmbientBar();
+}
+
+function renderAmbientBar() {
+  const bar = document.getElementById("ambient-bar");
+  if (!bar) return;
+  const c = state.liveContext || {};
+  const parts = [];
+  if (c.place) parts.push(c.place);
+  if (c.weather) parts.push(c.weather);
+  if (c.mood) parts.push(c.mood);
+  if (c.net?.latencyMs != null) parts.push(`${c.net.latencyMs} ms · ${c.net.label}`);
+  if (state.stats?.totalVisits) parts.push(`${state.stats.totalVisits} visits`);
+  bar.textContent = parts.join("  ·  ");
+}
+
+document.documentElement.classList.add("has-pulse");
+loadLiveContext();
+

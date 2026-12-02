@@ -1,120 +1,198 @@
 /**
- * Vercel serverless: professional tarot report email + PDF attachment.
- * SMTP credentials only in env (SMTP_USER, SMTP_PASS).
+ * Professional Vellum tarot report email + themed multi-section PDF.
+ * Env: SMTP_USER, SMTP_PASS (Gmail app password), optional SMTP_FROM
  */
+import tls from "tls";
 
-import tls from "node:tls";
+const USER = process.env.SMTP_USER || process.env.GMAIL_USER || "";
+const PASS = process.env.SMTP_PASS || process.env.GMAIL_APP_PASSWORD || "";
+const FROM = process.env.SMTP_FROM || USER || "vellum@nexus.ai";
 
-const FROM = process.env.SMTP_USER || "nexusai.production@gmail.com";
-const PASS = process.env.SMTP_PASS || "";
-
-function b64(s) {
-  return Buffer.from(s, typeof s === "string" ? "utf8" : undefined).toString("base64");
+function cors(res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 }
 
 function escapeHtml(s) {
-  return String(s)
+  return String(s || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
 
-function ascii(s) {
-  return String(s)
-    .replace(/\u201c|\u201d/g, '"')
-    .replace(/\u2018|\u2019/g, "'")
-    .replace(/\u2014|\u2013/g, "-")
-    .replace(/\u2026/g, "...")
-    .replace(/[^\n\x20-\x7E]/g, "");
+function pdfEscape(s) {
+  return String(s || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)")
+    .replace(/[^\x20-\x7E]/g, (ch) => {
+      // keep basic punctuation; drop unsupported glyphs for Helvetica
+      return "?";
+    });
 }
 
-function wrapLines(text, width) {
-  const out = [];
-  for (const raw of ascii(text).split("\n")) {
-    if (!raw.trim()) {
-      out.push("");
-      continue;
-    }
-    let line = "";
-    for (const word of raw.split(/\s+/)) {
-      const next = line ? line + " " + word : word;
-      if (next.length > width) {
-        if (line) out.push(line);
-        line = word.length > width ? word.slice(0, width) : word;
-      } else {
-        line = next;
-      }
-    }
-    if (line) out.push(line);
-  }
-  return out;
-}
-
-/** Multi-page PDF, ASCII only, so a long reading cannot crash the mailer. */
-function buildPdf(payload) {
-  const { name, question, spreadName, draws, plain, advice } = payload;
+function wrapLines(text, max = 78) {
+  const words = String(text || "").split(/\s+/);
   const lines = [];
-  lines.push("VELLUM - TAROT READING REPORT");
-  lines.push("Powered by Nexus AI");
-  lines.push("");
-  if (name) lines.push("Prepared for: " + name);
-  lines.push("Date: " + new Date().toISOString().slice(0, 10));
-  lines.push("");
-  lines.push("Question: " + (question || "(none written)"));
-  lines.push("Spread: " + (spreadName || ""));
-  lines.push("");
-  if (plain) {
-    lines.push("WHAT THIS MEANS FOR YOU");
-    lines.push(plain);
-    lines.push("");
+  let cur = "";
+  for (const w of words) {
+    if ((cur + " " + w).trim().length > max) {
+      if (cur) lines.push(cur);
+      cur = w;
+    } else {
+      cur = (cur + " " + w).trim();
+    }
   }
-  lines.push("CARDS");
-  (draws || []).forEach((d, i) => {
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [""];
+}
+
+function barLine(label, pct, width = 28) {
+  const filled = Math.round((Math.min(100, Math.max(0, pct)) / 100) * width);
+  return `${label} [${"#".repeat(filled)}${"-".repeat(width - filled)}] ${pct}%`;
+}
+
+/** Build a richer multi-page text PDF with Vellum branding */
+function buildThemedPdf(payload) {
+  const {
+    question,
+    spreadName,
+    draws = [],
+    name,
+    interpretation,
+    conclusion,
+    positivity = 50,
+    negativity = 50,
+    futureOutlook,
+    advice,
+    charts,
+  } = payload;
+
+  const lines = [];
+  lines.push("VELLUM  ·  TAROT REFLECTION REPORT");
+  lines.push("Nexus AI  ·  Symbolic guidance only — not a forecast");
+  lines.push("─".repeat(72));
+  lines.push("");
+  if (name) lines.push(`For: ${name}`);
+  lines.push(`Date: ${new Date().toUTCString()}`);
+  lines.push(`Spread: ${spreadName || "Custom"}`);
+  if (question) {
     lines.push("");
-    lines.push((i + 1) + ". " + d.position);
-    lines.push("   " + d.cardName + (d.reversed ? " (Reversed)" : " (Upright)"));
-    lines.push("   " + (d.meaning || ""));
+    lines.push("YOUR QUESTION");
+    wrapLines(question, 72).forEach((l) => lines.push(l));
+  }
+  lines.push("");
+  lines.push("MOOD OF THE TABLE");
+  lines.push(barLine("Encouraging energy", Number(positivity) || 0));
+  lines.push(barLine("Caution / tension  ", Number(negativity) || 0));
+  lines.push("(Relative to this spread only — not a prediction of life outcomes.)");
+  lines.push("");
+  lines.push("THE CARDS");
+  lines.push("─".repeat(72));
+  draws.forEach((d, i) => {
+    lines.push("");
+    lines.push(`${i + 1}. ${d.position}`);
+    lines.push(`   ${d.cardName}  ·  ${d.reversed ? "Reversed" : "Upright"}`);
+    wrapLines(d.meaning || "", 68).forEach((l) => lines.push("   " + l));
   });
+
+  if (charts) {
+    lines.push("");
+    lines.push("PATTERNS (COUNTS)");
+    if (charts.suits) {
+      lines.push(
+        "Suits: " +
+          Object.entries(charts.suits)
+            .map(([k, v]) => `${k} ${v}`)
+            .join(" · "),
+      );
+    }
+    if (charts.orientation) {
+      lines.push(
+        "Orientation: " +
+          Object.entries(charts.orientation)
+            .map(([k, v]) => `${k} ${v}`)
+            .join(" · "),
+      );
+    }
+    if (charts.arcana) {
+      lines.push(
+        "Arcana: " +
+          Object.entries(charts.arcana)
+            .map(([k, v]) => `${k} ${v}`)
+            .join(" · "),
+      );
+    }
+  }
+
+  lines.push("");
+  lines.push("READING");
+  lines.push("─".repeat(72));
+  wrapLines(interpretation || "", 72).forEach((l) => lines.push(l));
+
+  lines.push("");
+  lines.push("IN SIMPLE WORDS — CONCLUSION");
+  lines.push("─".repeat(72));
+  wrapLines(conclusion || "Sit with the card that feels most alive and take one gentle step.", 72).forEach(
+    (l) => lines.push(l),
+  );
+
+  lines.push("");
+  lines.push("LOOKING AHEAD (TENDENCIES, NOT FATE)");
+  lines.push("─".repeat(72));
+  wrapLines(
+    futureOutlook ||
+      "Possible paths depend on what you do next. Treat any future-leaning seat as a tendency, not a locked outcome.",
+    72,
+  ).forEach((l) => lines.push(l));
+
   if (advice) {
     lines.push("");
     lines.push("A POSSIBLE NEXT STEP");
-    lines.push(advice);
+    wrapLines(advice, 72).forEach((l) => lines.push(l));
   }
+
   lines.push("");
-  lines.push("Symbolic and subjective. A mirror for reflection, not a forecast.");
-  lines.push("Not medical, legal, academic, or financial advice.");
-  lines.push("https://vellum-tarot.vercel.app");
+  lines.push("─".repeat(72));
+  lines.push("This report is symbolic and subjective. It is not medical, legal, or financial advice.");
+  lines.push("Generated by Vellum · Nexus AI · https://vellum-tarot.vercel.app");
+  lines.push("© Vellum Tarot — for reflection and entertainment.");
 
-  const wrapped = wrapLines(lines.join("\n"), 90);
-  const perPage = 46;
+  // Paginate into PDF pages
+  const maxLinesPerPage = 48;
   const chunks = [];
-  for (let i = 0; i < wrapped.length; i += perPage) chunks.push(wrapped.slice(i, i + perPage));
-  if (!chunks.length) chunks.push(["Vellum"]);
+  for (let i = 0; i < lines.length; i += maxLinesPerPage) {
+    chunks.push(lines.slice(i, i + maxLinesPerPage));
+  }
+  if (!chunks.length) chunks.push(["(empty report)"]);
 
-  const enc = (t) => String(t).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   const objects = [];
   const fontId = 3 + chunks.length * 2;
   objects.push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  const kids = chunks.map((_, i) => (3 + i * 2) + " 0 R").join(" ");
-  objects.push("2 0 obj\n<< /Type /Pages /Kids [" + kids + "] /Count " + chunks.length + " >>\nendobj\n");
+  const kids = chunks.map((_, i) => 3 + i * 2 + " 0 R").join(" ");
+  objects.push(`2 0 obj\n<< /Type /Pages /Kids [${kids}] /Count ${chunks.length} >>\nendobj\n`);
+
   chunks.forEach((chunk, i) => {
     const pageId = 3 + i * 2;
     const contentId = pageId + 1;
-    const body = ["BT", "/F1 11 Tf", "48 760 Td", "14 TL"];
+    const body = ["BT", "/F1 10 Tf", "44 760 Td", "13 TL"];
     chunk.forEach((line, idx) => {
-      const op = "(" + enc(line) + ") Tj";
+      const op = `(${pdfEscape(line)}) Tj`;
       body.push(idx === 0 ? op : "T* " + op);
     });
     body.push("ET");
+    // soft header band as comment-only (text PDF)
     const stream = body.join("\n");
     objects.push(
-      pageId + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents " +
-      contentId + " 0 R /Resources << /Font << /F1 " + fontId + " 0 R >> >> >>\nendobj\n",
+      `${pageId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${contentId} 0 R /Resources << /Font << /F1 ${fontId} 0 R >> >> >>\nendobj\n`,
     );
-    objects.push(contentId + " 0 obj\n<< /Length " + Buffer.byteLength(stream, "utf8") + " >>\nstream\n" + stream + "\nendstream\nendobj\n");
+    objects.push(
+      `${contentId} 0 obj\n<< /Length ${Buffer.byteLength(stream, "utf8")} >>\nstream\n${stream}\nendstream\nendobj\n`,
+    );
   });
-  objects.push(fontId + " 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
+  objects.push(`${fontId} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>\nendobj\n`);
 
   let pdf = "%PDF-1.4\n";
   const offsets = [0];
@@ -123,247 +201,268 @@ function buildPdf(payload) {
     pdf += obj;
   }
   const xref = Buffer.byteLength(pdf, "utf8");
-  pdf += "xref\n0 " + (objects.length + 1) + "\n";
+  pdf += `xref\n0 ${objects.length + 1}\n`;
   pdf += "0000000000 65535 f \n";
   for (let i = 1; i < offsets.length; i++) {
     pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
   }
-  pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(pdf, "utf8");
 }
 
+function moodBarHtml(label, pct, color) {
+  const p = Math.min(100, Math.max(0, Number(pct) || 0));
+  return `
+    <div style="margin:8px 0 12px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#d7c4a3;margin-bottom:4px;">
+        <span>${escapeHtml(label)}</span><span>${p}%</span>
+      </div>
+      <div style="height:10px;background:#2a221c;border-radius:999px;overflow:hidden;">
+        <div style="height:100%;width:${p}%;background:${color};border-radius:999px;"></div>
+      </div>
+    </div>`;
+}
+
 function buildBodies(payload) {
-  const { question, spreadName, draws, name } = payload;
+  const {
+    question,
+    spreadName,
+    draws = [],
+    name,
+    interpretation,
+    conclusion,
+    positivity = 50,
+    negativity = 50,
+    futureOutlook,
+    advice,
+  } = payload;
+
   const greeting = name ? `Hello ${escapeHtml(name)},` : "Hello,";
-  const rows = (draws || [])
+  const cardRows = draws
     .map(
       (d, i) => `
       <tr>
-        <td style="padding:12px 14px;border-bottom:1px solid #3a3128;vertical-align:top;color:#d7c4a3;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">${i + 1}. ${escapeHtml(d.position)}</td>
-        <td style="padding:12px 14px;border-bottom:1px solid #3a3128;">
-          <div style="font-family:Georgia,serif;font-size:16px;color:#f3eadf;margin-bottom:4px;">${escapeHtml(d.cardName)}${d.reversed ? " <span style='color:#c4a090'>(Reversed)</span>" : " <span style='color:#a8c4a0'>(Upright)</span>"}</div>
-          <div style="font-size:13px;color:#b3a394;line-height:1.45;">${escapeHtml(d.meaning)}</div>
+        <td style="padding:14px;border-bottom:1px solid #3a3128;width:28%;vertical-align:top;">
+          <div style="font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#c4a882;">${i + 1}. ${escapeHtml(d.position)}</div>
+        </td>
+        <td style="padding:14px;border-bottom:1px solid #3a3128;">
+          <div style="font-family:Georgia,serif;font-size:17px;color:#f3eadf;">${escapeHtml(d.cardName)}
+            <span style="font-size:12px;color:${d.reversed ? "#c4a090" : "#a8c4a0"};"> · ${d.reversed ? "Reversed" : "Upright"}</span>
+          </div>
+          <div style="font-size:13px;color:#b3a394;line-height:1.5;margin-top:6px;">${escapeHtml(d.meaning)}</div>
         </td>
       </tr>`,
     )
     .join("");
 
-  const html = `<!DOCTYPE html>
-<html><body style="margin:0;padding:0;background:#14110e;color:#f3eadf;font-family:system-ui,-apple-system,sans-serif;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#14110e;padding:28px 12px;">
-    <tr><td align="center">
-      <table width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#1e1914;border:1px solid #3a3128;border-radius:16px;overflow:hidden;">
-        <tr><td style="padding:28px 28px 12px;">
-          <div style="font-size:11px;letter-spacing:0.22em;color:#d7c4a3;text-transform:uppercase;">A mirror, not a forecast</div>
-          <h1 style="margin:10px 0 0;font-family:Georgia,serif;font-weight:500;font-size:28px;color:#f3eadf;">Vellum reading report</h1>
-          <p style="margin:8px 0 0;color:#b3a394;font-size:14px;">Powered by Nexus AI${name ? ` · Prepared for ${escapeHtml(name)}` : ""}</p>
-        </td></tr>
-        <tr><td style="padding:8px 28px 20px;color:#f3eadf;font-size:15px;line-height:1.55;">
-          <p style="margin:0 0 12px;">${greeting}</p>
-          <p style="margin:0 0 12px;">Here is your reflective tarot report, with a PDF attached for your records. This is symbolic guidance for thinking — not medical, legal, or academic advice, and not a guaranteed outcome.</p>
-          <p style="margin:0;padding:12px 14px;background:#14110e;border-radius:10px;border:1px solid #3a3128;">
-            <span style="color:#d7c4a3;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Your question</span><br/>
-            <span style="font-family:Georgia,serif;font-size:16px;">${escapeHtml(question || "(no question written)")}</span>
-          </p>
-          <p style="margin:16px 0 8px;color:#b3a394;font-size:13px;">Spread: <strong style="color:#f3eadf;">${escapeHtml(spreadName || "")}</strong></p>
-          ${payload.plain ? `<div style="margin-top:14px;white-space:pre-wrap;font-size:14px;line-height:1.5;">${escapeHtml(payload.plain)}</div>` : ""}
-        </td></tr>
-        <tr><td style="padding:0 16px 8px;">
-          <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rows}</table>
-        </td></tr>
-        <tr><td style="padding:16px 28px 28px;color:#b3a394;font-size:12px;line-height:1.5;">
-          <p style="margin:0 0 10px;">Read position first, then the card, then the whole line as one story. A PDF copy is attached to this email.</p>
-          <p style="margin:0;">— Nexus AI · Vellum<br/><a href="https://vellum-tarot.vercel.app" style="color:#b08968;">vellum-tarot.vercel.app</a></p>
-        </td></tr>
-      </table>
-    </td></tr>
-  </table>
+  const html = `<!DOCTYPE html><html><body style="margin:0;background:#140f0c;color:#f3eadf;font-family:Georgia,serif;">
+  <div style="max-width:640px;margin:0 auto;padding:28px 20px;">
+    <div style="border:1px solid #5c4a38;border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#1c1510 0%,#140f0c 100%);">
+      <div style="padding:22px 24px;background:#1a120e;border-bottom:1px solid #3a3128;">
+        <div style="font-size:11px;letter-spacing:0.28em;text-transform:uppercase;color:#c4a882;">Vellum · Nexus AI</div>
+        <div style="font-size:26px;margin-top:6px;color:#f6efe6;">Your tarot reflection</div>
+        <div style="font-size:13px;color:#a89880;margin-top:6px;">${escapeHtml(spreadName || "Reading")} · symbolic guidance only</div>
+      </div>
+      <div style="padding:22px 24px;">
+        <p style="font-size:15px;line-height:1.55;color:#e8dcc8;">${greeting}</p>
+        ${
+          question
+            ? `<p style="font-size:14px;color:#c4b8a4;"><strong style="color:#f3eadf;">Question:</strong> ${escapeHtml(question)}</p>`
+            : ""
+        }
+        <h3 style="font-size:13px;letter-spacing:0.14em;text-transform:uppercase;color:#c4a882;margin:22px 0 8px;">Mood of the table</h3>
+        ${moodBarHtml("Encouraging energy", positivity, "linear-gradient(90deg,#5a8f6a,#a8c4a0)")}
+        ${moodBarHtml("Caution / tension", negativity, "linear-gradient(90deg,#8a4a3a,#c4a090)")}
+        <h3 style="font-size:13px;letter-spacing:0.14em;text-transform:uppercase;color:#c4a882;margin:22px 0 8px;">Cards</h3>
+        <table style="width:100%;border-collapse:collapse;">${cardRows}</table>
+        <h3 style="font-size:13px;letter-spacing:0.14em;text-transform:uppercase;color:#c4a882;margin:22px 0 8px;">Reading</h3>
+        <div style="font-size:14px;line-height:1.65;color:#e6d9c6;white-space:pre-wrap;">${escapeHtml(interpretation || "")}</div>
+        <div style="margin-top:20px;padding:16px;border-radius:12px;background:#1f1813;border:1px solid #3a3128;">
+          <div style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#c4a882;margin-bottom:8px;">In simple words</div>
+          <div style="font-size:15px;line-height:1.55;color:#f3eadf;">${escapeHtml(conclusion || "")}</div>
+        </div>
+        <div style="margin-top:14px;padding:16px;border-radius:12px;background:#181410;border:1px solid #3a3128;">
+          <div style="font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#c4a882;margin-bottom:8px;">Looking ahead</div>
+          <div style="font-size:14px;line-height:1.55;color:#d7c4a3;">${escapeHtml(futureOutlook || "")}</div>
+        </div>
+        ${
+          advice
+            ? `<p style="margin-top:16px;font-size:14px;color:#e8dcc8;"><strong>A possible next step:</strong> ${escapeHtml(advice)}</p>`
+            : ""
+        }
+        <p style="margin-top:28px;font-size:11px;color:#8a7a68;line-height:1.45;">
+          Symbolic and subjective. Not medical, legal, or financial advice. A PDF is attached.
+          <br/>© Vellum Tarot · Nexus AI · vellum-tarot.vercel.app
+        </p>
+      </div>
+    </div>
+  </div>
 </body></html>`;
 
-  const textLines = [
-    "Vellum reading report · Powered by Nexus AI",
-    name ? `Prepared for: ${name}` : "",
+  const text = [
+    "VELLUM · Tarot reflection",
+    greeting.replace(/<[^>]+>/g, ""),
+    question ? `Question: ${question}` : "",
+    `Encouraging: ${positivity}% · Caution: ${negativity}%`,
     "",
-    name ? `Hello ${name},` : "Hello,",
+    interpretation || "",
     "",
-    `Question: ${question || "(none)"}`,
-    `Spread: ${spreadName || ""}`,
+    "Conclusion: " + (conclusion || ""),
+    "Looking ahead: " + (futureOutlook || ""),
+    advice ? "Next step: " + advice : "",
     "",
-    payload.plain ? `What this means for you:\n${payload.plain}` : "",
-    payload.advice ? `A possible next step: ${payload.advice}` : "",
-    "",
-    ...(draws || []).map(
-      (d, i) =>
-        `${i + 1}. ${d.position} — ${d.cardName}${d.reversed ? " (Reversed)" : " (Upright)"}\n   ${d.meaning}`,
-    ),
-    "",
-    "A PDF is attached. Symbolic and subjective. Not a forecast.",
-    "— Nexus AI · https://vellum-tarot.vercel.app",
-  ].filter((x) => x !== undefined);
+    "PDF attached. Symbolic only — not a forecast.",
+    "— Vellum · Nexus AI",
+  ]
+    .filter(Boolean)
+    .join("\n");
 
-  return { html, text: textLines.join("\n") };
+  return { html, text };
 }
 
 function smtpSend({ to, subject, html, text, pdfBuffer, pdfName }) {
   return new Promise((resolve, reject) => {
-    if (!PASS) {
-      reject(new Error("Email is not configured on the server."));
+    if (!PASS || !USER) {
+      reject(new Error("Email is not configured on the server (SMTP_USER / SMTP_PASS)."));
       return;
     }
-    const socket = tls.connect(
-      { host: "smtp.gmail.com", port: 465, servername: "smtp.gmail.com" },
-      () => {
-        let step = 0;
-        let buf = "";
-        const mix = `mix_${Date.now()}`;
-        const alt = `alt_${Date.now()}`;
-        const pdfB64 = pdfBuffer.toString("base64").replace(/(.{76})/g, "$1\r\n");
+    const socket = tls.connect({ host: "smtp.gmail.com", port: 465, servername: "smtp.gmail.com" }, () => {
+      let step = 0;
+      let buf = "";
+      const mix = `mix_${Date.now()}`;
+      const alt = `alt_${Date.now()}`;
+      const pdfB64 = pdfBuffer.toString("base64").replace(/(.{76})/g, "$1\r\n");
+      const mime = [
+        `From: Vellum Tarot <${FROM}>`,
+        `To: ${to}`,
+        `Subject: ${subject}`,
+        "MIME-Version: 1.0",
+        `Content-Type: multipart/mixed; boundary="${mix}"`,
+        "",
+        `--${mix}`,
+        `Content-Type: multipart/alternative; boundary="${alt}"`,
+        "",
+        `--${alt}`,
+        "Content-Type: text/plain; charset=utf-8",
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        text,
+        "",
+        `--${alt}`,
+        "Content-Type: text/html; charset=utf-8",
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        html,
+        "",
+        `--${alt}--`,
+        "",
+        `--${mix}`,
+        `Content-Type: application/pdf; name="${pdfName}"`,
+        "Content-Transfer-Encoding: base64",
+        `Content-Disposition: attachment; filename="${pdfName}"`,
+        "",
+        pdfB64,
+        "",
+        `--${mix}--`,
+        "",
+      ].join("\r\n");
 
-        const mime = [
-          `From: Nexus AI <${FROM}>`,
-          `To: ${to}`,
-          `Subject: ${subject}`,
-          "MIME-Version: 1.0",
-          `Content-Type: multipart/mixed; boundary="${mix}"`,
-          "",
-          `--${mix}`,
-          `Content-Type: multipart/alternative; boundary="${alt}"`,
-          "",
-          `--${alt}`,
-          "Content-Type: text/plain; charset=utf-8",
-          "Content-Transfer-Encoding: 8bit",
-          "",
-          text,
-          "",
-          `--${alt}`,
-          "Content-Type: text/html; charset=utf-8",
-          "Content-Transfer-Encoding: 8bit",
-          "",
-          html,
-          "",
-          `--${alt}--`,
-          "",
-          `--${mix}`,
-          `Content-Type: application/pdf; name="${pdfName}"`,
-          "Content-Transfer-Encoding: base64",
-          `Content-Disposition: attachment; filename="${pdfName}"`,
-          "",
-          pdfB64,
-          "",
-          `--${mix}--`,
-          "",
-        ].join("\r\n");
-
-        const write = (cmd) => socket.write(cmd + "\r\n");
-
-        socket.on("data", (chunk) => {
-          buf += chunk.toString();
-          const lines = buf.split(/\r?\n/);
-          buf = lines.pop() || "";
-          for (const line of lines) {
-            if (!/^\d{3}/.test(line)) continue;
-            const code = Number(line.slice(0, 3));
-            try {
-              if (step === 0 && code === 220) {
-                write("EHLO vellum.nexus");
-                step = 1;
-              } else if (step === 1 && code === 250) {
-                if (line.startsWith("250 ")) {
-                  write("AUTH LOGIN");
-                  step = 2;
-                }
-              } else if (step === 2 && code === 334) {
-                write(b64(FROM));
-                step = 3;
-              } else if (step === 3 && code === 334) {
-                write(b64(PASS));
-                step = 4;
-              } else if (step === 4 && code === 235) {
-                write(`MAIL FROM:<${FROM}>`);
-                step = 5;
-              } else if (step === 5 && code === 250) {
-                write(`RCPT TO:<${to}>`);
-                step = 6;
-              } else if (step === 6 && (code === 250 || code === 251)) {
-                write("DATA");
-                step = 7;
-              } else if (step === 7 && code === 354) {
-                socket.write(mime.replace(/\n\./g, "\n..") + "\r\n.\r\n");
-                step = 8;
-              } else if (step === 8 && code === 250) {
-                write("QUIT");
-                step = 9;
-                resolve({ ok: true });
-              } else if (code >= 400) {
-                reject(new Error(line));
-                socket.end();
-              }
-            } catch (err) {
-              reject(err);
+      const write = (cmd) => socket.write(cmd + "\r\n");
+      socket.on("data", (chunk) => {
+        buf += chunk.toString();
+        const lines = buf.split(/\r?\n/);
+        buf = lines.pop() || "";
+        for (const line of lines) {
+          if (!/^\d{3}/.test(line)) continue;
+          const code = Number(line.slice(0, 3));
+          try {
+            if (step === 0 && code === 220) {
+              write("EHLO vellum.nexus");
+              step = 1;
+            } else if (step === 1 && code === 250) {
+              write("AUTH LOGIN");
+              step = 2;
+            } else if (step === 2 && code === 334) {
+              write(Buffer.from(USER).toString("base64"));
+              step = 3;
+            } else if (step === 3 && code === 334) {
+              write(Buffer.from(PASS).toString("base64"));
+              step = 4;
+            } else if (step === 4 && code === 235) {
+              write(`MAIL FROM:<${FROM}>`);
+              step = 5;
+            } else if (step === 5 && code === 250) {
+              write(`RCPT TO:<${to}>`);
+              step = 6;
+            } else if (step === 6 && (code === 250 || code === 251)) {
+              write("DATA");
+              step = 7;
+            } else if (step === 7 && code === 354) {
+              socket.write(mime.replace(/\n/g, "\r\n") + "\r\n.\r\n");
+              step = 8;
+            } else if (step === 8 && code === 250) {
+              write("QUIT");
+              step = 9;
+              resolve(true);
+            } else if (code >= 400) {
+              reject(new Error(line));
               socket.end();
             }
+          } catch (e) {
+            reject(e);
+            socket.end();
           }
-        });
-        socket.on("error", reject);
-      },
-    );
-    socket.setTimeout(30000, () => {
-      socket.destroy();
-      reject(new Error("SMTP timeout"));
+        }
+      });
+      socket.on("error", reject);
     });
+    socket.on("error", reject);
   });
 }
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  cors(res);
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-    const email = String(body.email || "")
-      .trim()
-      .toLowerCase();
-    const name = String(body.name || "").trim().slice(0, 80);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return res.status(400).json({ error: "Please enter a valid email address." });
+    const to = String(body.email || "").trim();
+    if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      return res.status(400).json({ error: "Valid email required." });
     }
-    if (!Array.isArray(body.draws) || body.draws.length < 1) {
-      return res.status(400).json({ error: "Draw a reading before sending a report." });
-    }
+    const draws = Array.isArray(body.draws) ? body.draws.slice(0, 12) : [];
+    if (!draws.length) return res.status(400).json({ error: "No cards to report." });
 
     const payload = {
-      question: String(body.question || "").slice(0, 500),
-      spreadName: String(body.spreadName || "").slice(0, 80),
-      draws: body.draws.slice(0, 12).map((d) => ({
-        position: String(d.position || "").slice(0, 80),
-        cardName: String(d.cardName || "").slice(0, 80),
-        reversed: Boolean(d.reversed),
-        meaning: String(d.meaning || "").slice(0, 500),
-      })),
-      name,
-      plain: String(body.plain || "").slice(0, 8000),
-      advice: String(body.advice || "").slice(0, 800),
+      question: body.question,
+      spreadName: body.spreadName,
+      draws,
+      name: body.name,
+      interpretation: body.interpretation || body.narrative || "",
+      conclusion: body.conclusion || "",
+      positivity: body.positivity ?? 50,
+      negativity: body.negativity ?? 50,
+      futureOutlook: body.futureOutlook || "",
+      advice: body.advice || "",
+      charts: body.charts || null,
     };
-    const { html, text } = buildBodies(payload);
-    const pdfBuffer = buildPdf(payload);
-    const safe = (name || "reader").replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "reader";
-    const pdfName = `Vellum-Report-${safe.replace(/\s+/g, "-")}.pdf`;
-    const subject = name
-      ? `Your Vellum tarot report, ${name}`
-      : `Your Vellum tarot report · ${body.spreadName || "Reading"}`;
 
-    await smtpSend({ to: email, subject, html, text, pdfBuffer, pdfName });
-    return res.status(200).json({
-      ok: true,
-      message: "Report sent with PDF attached. Check inbox and spam.",
+    const pdfBuffer = buildThemedPdf(payload);
+    const { html, text } = buildBodies(payload);
+    const pdfName = `Vellum_Reading_${Date.now()}.pdf`;
+
+    await smtpSend({
+      to,
+      subject: `Your Vellum reading${payload.spreadName ? ` · ${payload.spreadName}` : ""}`,
+      html,
+      text,
+      pdfBuffer,
+      pdfName,
     });
-  } catch (err) {
-    console.error("send-report", err);
-    return res.status(500).json({
-      error: err instanceof Error ? err.message : "Could not send email.",
-    });
+
+    return res.status(200).json({ ok: true, message: "Report sent with PDF attachment." });
+  } catch (e) {
+    return res.status(500).json({ error: String(e.message || e).slice(0, 200) });
   }
 }

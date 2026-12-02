@@ -18,10 +18,24 @@ export function formatReport(reading) {
   lines.push("");
   lines.push("WHAT THIS MEANS FOR YOU");
   lines.push(reading.plain || "");
+  if (reading.positivity != null || reading.negativity != null) {
+    lines.push("");
+    lines.push(`Mood of the table — Encouraging: ${reading.positivity ?? "—"}% · Caution: ${reading.negativity ?? "—"}%`);
+  }
   if (reading.aiInterpretation) {
     lines.push("");
-    lines.push("AI-ASSISTED INTERPRETATION");
+    lines.push("HOW THE CARDS SPEAK");
     lines.push(reading.aiInterpretation);
+  }
+  if (reading.conclusion) {
+    lines.push("");
+    lines.push("IN SIMPLE WORDS");
+    lines.push(reading.conclusion);
+  }
+  if (reading.futureOutlook) {
+    lines.push("");
+    lines.push("LOOKING AHEAD (TENDENCIES, NOT FATE)");
+    lines.push(reading.futureOutlook);
   }
   lines.push("");
   lines.push("THE CARDS");
