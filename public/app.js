@@ -3,6 +3,15 @@ import { drawSpread } from "../src/draw.js";
 
 const JOURNAL_KEY = "vellum-journal-v1";
 
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
+    .replace(/"/g, """)
+    .replace(/'/g, "&#39;");
+}
+
 const state = {
   spreadId: "ppf",
   question: "",
@@ -64,11 +73,11 @@ function cardHtml(draw, index) {
   return `
     <figure class="card-wrap" style="animation-delay:${index * 80}ms">
       <div class="card ${suitClass(draw.card.suit)} ${draw.reversed ? "is-reversed" : ""}">
-        <div class="card-meta"><span>${face}</span><span>${draw.card.arcana}</span></div>
-        <h3 class="card-title">${draw.card.name}</h3>
-        <p class="card-meaning">${draw.meaning}</p>
+        <div class="card-meta"><span>${escapeHtml(face)}</span><span>${escapeHtml(draw.card.arcana)}</span></div>
+        <h3 class="card-title">${escapeHtml(draw.card.name)}</h3>
+        <p class="card-meaning">${escapeHtml(draw.meaning)}</p>
       </div>
-      <figcaption>${index + 1}. ${draw.position}</figcaption>
+      <figcaption>${index + 1}. ${escapeHtml(draw.position)}</figcaption>
     </figure>`;
 }
 
@@ -85,7 +94,7 @@ function renderReading() {
 
   const grid = state.reading.spreadId === "celtic" ? "grid-celtic" : "grid-row";
   el.table.innerHTML = `
-    <p class="kicker">${state.reading.spreadName}</p>
+    <p class="kicker">${escapeHtml(state.reading.spreadName)}</p>
     <div class="${grid}">
       ${state.reading.draws.map(cardHtml).join("")}
     </div>`;
@@ -95,18 +104,18 @@ function renderReading() {
     <h2>Reading</h2>
     ${state.reading.narrative
       .split("\n\n")
-      .map((p) => `<p>${p}</p>`)
+      .map((p) => `<p>${escapeHtml(p)}</p>`)
       .join("")}
-    <p class="disclaimer">Symbolic and subjective. Not for medical, legal, financial, or high-stakes decisions. Popularity is not evidence.</p>
+    <p class="disclaimer">Symbolic and subjective — a reflective tool, not a scientific predictor. Not for medical, legal, financial, academic, or high-stakes decisions.</p>
     <div class="report-box">
       <h3>Email this report</h3>
-      <p class="report-hint">We send a professional copy from Nexus AI to your inbox. Optional name appears in the greeting.</p>
+      <p class="report-hint">We send a professional copy (with PDF) from Nexus AI to your inbox. Optional name appears in the greeting and on the PDF.</p>
       <div class="report-fields">
         <input type="text" id="report-name" class="field-input" placeholder="Your name (optional)" maxlength="80" />
         <input type="email" id="report-email" class="field-input" placeholder="you@email.com" required />
         <button type="button" class="btn" id="send-report">Send report</button>
       </div>
-      <p class="report-status" id="report-status" role="status">${state.emailStatus}</p>
+      <p class="report-status" id="report-status" role="status">${escapeHtml(state.emailStatus)}</p>
     </div>`;
 
   const sendBtn = document.getElementById("send-report");
@@ -163,8 +172,8 @@ function renderJournal() {
           (item, i) => `
         <li>
           <button type="button" data-j="${i}">
-            <strong>${item.spreadName}</strong>
-            <span>${item.question || item.draws.map((d) => d.card.name).join(" · ")}</span>
+            <strong>${escapeHtml(item.spreadName)}</strong>
+            <span>${escapeHtml(item.question || item.draws.map((d) => d.card.name).join(" · "))}</span>
           </button>
         </li>`,
         )
