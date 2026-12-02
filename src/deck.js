@@ -104,7 +104,7 @@ const RANKS = [
 const SUIT_LABELS = { wands: "Wands", cups: "Cups", swords: "Swords", pentacles: "Pentacles" };
 
 function slug(name) {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|$)/g, "");
+  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 }
 
 export const DECK = [
