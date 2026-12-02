@@ -25,44 +25,61 @@
           <h1>Vellum</h1>
           <p class="lede">
             A 78-card table in the Rider–Waite order. Ask something open, choose a spread, and read the
-            cards against their positions.
+            cards against their positions. Readings are symbolic — not scientific predictions.
           </p>
           <p class="powered">Powered by <strong>Nexus AI</strong></p>
         </div>
       </header>
 
-      <section class="panel">
-        <div>
-          <label for="question">Your question</label>
-          <textarea
-            id="question"
-            maxlength="240"
-            placeholder="What do I need to understand about this, not what will happen?"
-          ></textarea>
-
-          <p style="margin: 1rem 0 0; font-weight: 600; font-size: 0.9rem">Spread</p>
-          <div id="spreads" class="spread-list"></div>
-          <button type="button" class="btn" id="draw">Draw 3 cards</button>
-
-          <ol class="howto">
-            <li><span>1</span> Ask an open question. Yes-or-no flattens a spread built for context.</li>
-            <li><span>2</span> Match the spread to the depth. Three cards for a situation. Ten only when you will sit with it.</li>
-            <li><span>3</span> Read the position first, then the card. The same card answers a different question in each seat.</li>
-            <li><span>4</span> Read the line as one sentence. Shared suits talk about the same kind of life.</li>
-            <li><span>5</span> A reversed card is the same symbol under strain, blocked, or turned inward — not a curse.</li>
-          </ol>
-        </div>
-
-        <div>
-          <div id="table" class="cloth"></div>
-          <article id="reading" hidden></article>
+      <section id="age-gate" class="age-gate" hidden>
+        <p class="kicker">AGE CONFIRMATION</p>
+        <h2>Are you 18 or older?</h2>
+        <p class="lede">
+          Ethical tarot practice is for adults. We do not store your identity — only this device remembers your choice.
+        </p>
+        <div class="age-actions">
+          <button type="button" class="btn" id="age-yes">Yes, I am 18+</button>
+          <button type="button" class="btn btn-ghost" id="age-no">No</button>
         </div>
       </section>
 
-      <section id="journal"></section>
+      <div id="main-app">
+        <section class="panel">
+          <div>
+            <label for="question">Your question</label>
+            <textarea
+              id="question"
+              maxlength="240"
+              placeholder="What do I need to understand about this, not what will happen?"
+            ></textarea>
+
+            <p style="margin: 1rem 0 0; font-weight: 600; font-size: 0.9rem">Spread</p>
+            <div id="spreads" class="spread-list"></div>
+            <button type="button" class="btn" id="draw">Draw 3 cards</button>
+
+            <ol class="howto">
+              <li><span>1</span> Ask an open question. Yes-or-no flattens a spread built for context.</li>
+              <li><span>2</span> Match the spread to the depth. Three cards for a situation. Ten only when you will sit with it.</li>
+              <li><span>3</span> Read the position first, then the card. The same card answers a different question in each seat.</li>
+              <li><span>4</span> Read the line as one sentence. Shared suits may talk about the same kind of life.</li>
+              <li><span>5</span> A reversed card is the same symbol under strain, blocked, or turned inward — not a curse.</li>
+            </ol>
+          </div>
+
+          <div>
+            <div id="table" class="cloth"></div>
+            <article id="reading" hidden></article>
+          </div>
+        </section>
+
+        <section id="journal"></section>
+      </div>
 
       <footer class="site-foot">
-        <p>Powered by <strong>Nexus AI</strong> · Reflective tool only · Not a scientific predictor</p>
+        <p>
+          Powered by <strong>Nexus AI</strong> · Reflective tool only · Not a scientific predictor ·
+          Not medical, legal, or financial advice
+        </p>
       </footer>
     </div>
     <script type="module" src="./public/app.js"></script>
