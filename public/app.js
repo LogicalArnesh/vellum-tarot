@@ -1,5 +1,6 @@
 import { SPREAD_LIST } from "../src/spreads.js";
 import { drawSpread } from "../src/draw.js";
+import { copyReport, downloadReportPdf, downloadReportText } from "./share.js";
 
 const JOURNAL_KEY = "vellum-journal-v1";
 const AGE_KEY = "vellum-age-ok";
@@ -20,6 +21,7 @@ const state = {
   journal: [],
   emailStatus: "",
   ageOk: localStorage.getItem(AGE_KEY) === "1",
+  spreadLocked: false,
 };
 
 const el = {
@@ -57,6 +59,7 @@ function renderSpreads() {
   el.spreads.querySelectorAll("[data-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.spreadId = btn.dataset.id;
+      state.spreadLocked = true;
       renderSpreads();
       updateDrawLabel();
     });
@@ -68,20 +71,39 @@ function updateDrawLabel() {
   el.draw.textContent = n === 1 ? "Draw a card" : `Draw ${n} cards`;
 }
 
+function suggestSpread(question) {
+  const q = question.toLowerCase().trim();
+  if (!q) return "ppf";
+  if (/\b(today|daily|this morning|right now)\b/.test(q) || q.length < 12) return "one";
+  if (/\b(or\b|versus|\bvs\b|choose between|which (one|option|path))\b/.test(q)) return "choice";
+  if (/\b(text|argument|fight|misunderstand|communicat|talk|silent|ghost)\b/.test(q)) return "voice";
+  if (/\b(compatib|between us|our relationship|fit with|work out with)\b/.test(q)) return "bond";
+  if (/\b(love|crush|dating|relationship|partner|boyfriend|girlfriend|husband|wife|romance|marriage)\b/.test(q)) {
+    return "heart";
+  }
+  if (/\b(should i|what do i do|advice|next step)\b/.test(q)) return "soa";
+  if (q.length > 180 || /\b(celtic|full picture|everything)\b/.test(q)) return "celtic";
+  return "ppf";
+}
+
 function suitClass(suit) {
   return `suit-${suit}`;
 }
 
 function cardHtml(draw, index) {
   const face = draw.reversed ? "Reversed" : "Upright";
+  const src = `./public/cards/${encodeURIComponent(draw.card.id)}.jpg`;
   return `
     <figure class="card-wrap" style="animation-delay:${index * 80}ms">
-      <div class="card ${suitClass(draw.card.suit)} ${draw.reversed ? "is-reversed" : ""}" role="img" aria-label="${escapeHtml(draw.card.name)} tarot card, ${face}">
-        <div class="card-meta"><span>${escapeHtml(face)}</span><span>${escapeHtml(draw.card.arcana)}</span></div>
-        <h3 class="card-title">${escapeHtml(draw.card.name)}</h3>
-        <p class="card-meaning">${escapeHtml(draw.meaning)}</p>
+      <div class="card has-art ${suitClass(draw.card.suit)} ${draw.reversed ? "is-reversed" : ""}" role="img" aria-label="${escapeHtml(draw.card.name)} tarot card, ${face}">
+        <img class="card-art ${draw.reversed ? "is-rev" : ""}" src="${src}" alt="${escapeHtml(draw.card.name)}, ${face}" />
+        <div class="card-fallback">
+          <div class="card-meta"><span>${escapeHtml(face)}</span><span>${escapeHtml(draw.card.arcana)}</span></div>
+          <h3 class="card-title">${escapeHtml(draw.card.name)}</h3>
+          <p class="card-meaning">${escapeHtml(draw.meaning)}</p>
+        </div>
       </div>
-      <figcaption>${index + 1}. ${escapeHtml(draw.position)}</figcaption>
+      <figcaption>${index + 1}. ${escapeHtml(draw.position)} · ${escapeHtml(draw.card.name)}</figcaption>
     </figure>`;
 }
 
@@ -118,13 +140,21 @@ function renderReading() {
   el.reading.hidden = false;
   el.reading.innerHTML = `
     ${warn}
-    <h2>Reading</h2>
+    <div class="explain-box">
+      <h2>What this means for you</h2>
+      <p class="report-hint">Plain words. Not a prediction. The cards were random; this only explains the ones that landed.</p>
+      ${(r.plain || "")
+        .split("\n\n")
+        .map((p) => `<p>${escapeHtml(p)}</p>`)
+        .join("")}
+    </div>
+    <h2>How the cards sit together</h2>
     ${r.narrative
       .split("\n\n")
       .map((p) => `<p>${escapeHtml(p)}</p>`)
       .join("")}
     <div class="explain-box">
-      <h3>Explain this reading simply</h3>
+      <h3>Card by card</h3>
       <ul class="explain-list">${summaryHtml}</ul>
       ${
         r.suitPattern
@@ -135,15 +165,52 @@ function renderReading() {
     </div>
     <p class="disclaimer">Tarot readings are subjective guidance only. They are not 100% accurate and do not replace professional medical, legal, financial, or academic advice. Use words like may / suggests / consider — not fate.</p>
     <div class="report-box">
-      <h3>Email this report</h3>
-      <p class="report-hint">Professional copy with PDF from Nexus AI. Optional name appears in the greeting and on the PDF.</p>
+      <h3>Keep this reading</h3>
+      <p class="report-hint">Copy it, download it, or email a PDF. Copy and download work even if email is unavailable.</p>
+      <div class="share-actions">
+        <button type="button" class="btn btn-ghost" id="copy-report">Copy</button>
+        <button type="button" class="btn btn-ghost" id="download-pdf">Download PDF</button>
+        <button type="button" class="btn btn-ghost" id="download-txt">Download text</button>
+      </div>
+      <h3 class="email-title">Email this report</h3>
       <div class="report-fields">
         <input type="text" id="report-name" class="field-input" placeholder="Your name (optional)" maxlength="80" autocomplete="name" />
-        <input type="email" id="report-email" class="field-input" placeholder="you@email.com" required autocomplete="email" />
+        <input type="email" id="report-email" class="field-input" placeholder="you@email.com" autocomplete="email" />
         <button type="button" class="btn" id="send-report">Send report</button>
       </div>
       <p class="report-status" id="report-status" role="status">${escapeHtml(state.emailStatus)}</p>
     </div>`;
+
+  el.table.querySelectorAll(".card-art").forEach((img) => {
+    img.addEventListener("error", () => {
+      img.hidden = true;
+      const card = img.closest(".card");
+      if (card) card.classList.add("art-missing");
+    });
+  });
+
+  document.getElementById("copy-report")?.addEventListener("click", async () => {
+    try {
+      await copyReport(r);
+      state.emailStatus = "Copied. You can paste it anywhere.";
+    } catch {
+      state.emailStatus = "Could not copy. Download the text file instead.";
+    }
+    const statusEl = document.getElementById("report-status");
+    if (statusEl) statusEl.textContent = state.emailStatus;
+  });
+  document.getElementById("download-pdf")?.addEventListener("click", () => {
+    downloadReportPdf(r);
+    state.emailStatus = "PDF downloaded.";
+    const statusEl = document.getElementById("report-status");
+    if (statusEl) statusEl.textContent = state.emailStatus;
+  });
+  document.getElementById("download-txt")?.addEventListener("click", () => {
+    downloadReportText(r);
+    state.emailStatus = "Text file downloaded.";
+    const statusEl = document.getElementById("report-status");
+    if (statusEl) statusEl.textContent = state.emailStatus;
+  });
 
   const sendBtn = document.getElementById("send-report");
   const statusEl = document.getElementById("report-status");
@@ -175,6 +242,7 @@ function renderReading() {
           })),
           summary: r.summary,
           advice: r.advice,
+          plain: r.plain,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -244,6 +312,18 @@ function bindAgeGate() {
 
 el.question?.addEventListener("input", () => {
   state.question = el.question.value;
+  if (!state.spreadLocked) {
+    state.spreadId = suggestSpread(state.question);
+    renderSpreads();
+    updateDrawLabel();
+  }
+});
+
+document.getElementById("suggest-spread")?.addEventListener("click", () => {
+  state.spreadLocked = false;
+  state.spreadId = suggestSpread(state.question);
+  renderSpreads();
+  updateDrawLabel();
 });
 
 el.draw?.addEventListener("click", () => {

@@ -14,62 +14,107 @@ function b64(s) {
 
 function escapeHtml(s) {
   return String(s)
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, """);
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
-/** Minimal single-page PDF (no external deps). */
-function buildPdf({ name, question, spreadName, draws }) {
+function ascii(s) {
+  return String(s)
+    .replace(/\u201c|\u201d/g, '"')
+    .replace(/\u2018|\u2019/g, "'")
+    .replace(/\u2014|\u2013/g, "-")
+    .replace(/\u2026/g, "...")
+    .replace(/[^\n\x20-\x7E]/g, "");
+}
+
+function wrapLines(text, width) {
+  const out = [];
+  for (const raw of ascii(text).split("\n")) {
+    if (!raw.trim()) {
+      out.push("");
+      continue;
+    }
+    let line = "";
+    for (const word of raw.split(/\s+/)) {
+      const next = line ? line + " " + word : word;
+      if (next.length > width) {
+        if (line) out.push(line);
+        line = word.length > width ? word.slice(0, width) : word;
+      } else {
+        line = next;
+      }
+    }
+    if (line) out.push(line);
+  }
+  return out;
+}
+
+/** Multi-page PDF, ASCII only, so a long reading cannot crash the mailer. */
+function buildPdf(payload) {
+  const { name, question, spreadName, draws, plain, advice } = payload;
   const lines = [];
-  lines.push("VELLUM — TAROT READING REPORT");
+  lines.push("VELLUM - TAROT READING REPORT");
   lines.push("Powered by Nexus AI");
   lines.push("");
-  if (name) lines.push(`Prepared for: ${name}`);
-  lines.push(`Date: ${new Date().toISOString().slice(0, 10)}`);
+  if (name) lines.push("Prepared for: " + name);
+  lines.push("Date: " + new Date().toISOString().slice(0, 10));
   lines.push("");
-  lines.push(`Question: ${question || "(none written)"}`);
-  lines.push(`Spread: ${spreadName || ""}`);
+  lines.push("Question: " + (question || "(none written)"));
+  lines.push("Spread: " + (spreadName || ""));
   lines.push("");
-  lines.push("CARDS");
-  lines.push("-----");
-  (draws || []).forEach((d, i) => {
-    lines.push(`${i + 1}. ${d.position}`);
-    lines.push(`   ${d.cardName}${d.reversed ? " (Reversed)" : " (Upright)"}`);
-    lines.push(`   ${d.meaning}`);
+  if (plain) {
+    lines.push("WHAT THIS MEANS FOR YOU");
+    lines.push(plain);
     lines.push("");
+  }
+  lines.push("CARDS");
+  (draws || []).forEach((d, i) => {
+    lines.push("");
+    lines.push((i + 1) + ". " + d.position);
+    lines.push("   " + d.cardName + (d.reversed ? " (Reversed)" : " (Upright)"));
+    lines.push("   " + (d.meaning || ""));
   });
-  lines.push("NOTE");
-  lines.push("----");
+  if (advice) {
+    lines.push("");
+    lines.push("A POSSIBLE NEXT STEP");
+    lines.push(advice);
+  }
+  lines.push("");
   lines.push("Symbolic and subjective. A mirror for reflection, not a forecast.");
   lines.push("Not medical, legal, academic, or financial advice.");
   lines.push("https://vellum-tarot.vercel.app");
 
-  const esc = (t) =>
-    String(t)
-      .replace(/\\/g, "\\\\")
-      .replace(/\(/g, "\\(")
-      .replace(/\)/g, "\\)");
+  const wrapped = wrapLines(lines.join("\n"), 90);
+  const perPage = 46;
+  const chunks = [];
+  for (let i = 0; i < wrapped.length; i += perPage) chunks.push(wrapped.slice(i, i + perPage));
+  if (!chunks.length) chunks.push(["Vellum"]);
 
-  const contentLines = ["BT", "/F1 11 Tf", "50 780 Td", "14 TL"];
-  lines.forEach((line, idx) => {
-    if (idx === 0) contentLines.push(`(${esc(line)}) Tj`);
-    else contentLines.push(`T* (${esc(line)}) Tj`);
-  });
-  contentLines.push("ET");
-  const stream = contentLines.join("\n");
-
+  const enc = (t) => String(t).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
   const objects = [];
+  const fontId = 3 + chunks.length * 2;
   objects.push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-  objects.push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-  objects.push(
-    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
-  );
-  objects.push(
-    `4 0 obj\n<< /Length ${Buffer.byteLength(stream, "utf8")} >>\nstream\n${stream}\nendstream\nendobj\n`,
-  );
-  objects.push("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
+  const kids = chunks.map((_, i) => (3 + i * 2) + " 0 R").join(" ");
+  objects.push("2 0 obj\n<< /Type /Pages /Kids [" + kids + "] /Count " + chunks.length + " >>\nendobj\n");
+  chunks.forEach((chunk, i) => {
+    const pageId = 3 + i * 2;
+    const contentId = pageId + 1;
+    const body = ["BT", "/F1 11 Tf", "48 760 Td", "14 TL"];
+    chunk.forEach((line, idx) => {
+      const op = "(" + enc(line) + ") Tj";
+      body.push(idx === 0 ? op : "T* " + op);
+    });
+    body.push("ET");
+    const stream = body.join("\n");
+    objects.push(
+      pageId + " 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents " +
+      contentId + " 0 R /Resources << /Font << /F1 " + fontId + " 0 R >> >> >>\nendobj\n",
+    );
+    objects.push(contentId + " 0 obj\n<< /Length " + Buffer.byteLength(stream, "utf8") + " >>\nstream\n" + stream + "\nendstream\nendobj\n");
+  });
+  objects.push(fontId + " 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
 
   let pdf = "%PDF-1.4\n";
   const offsets = [0];
@@ -78,12 +123,12 @@ function buildPdf({ name, question, spreadName, draws }) {
     pdf += obj;
   }
   const xref = Buffer.byteLength(pdf, "utf8");
-  pdf += `xref\n0 ${objects.length + 1}\n`;
+  pdf += "xref\n0 " + (objects.length + 1) + "\n";
   pdf += "0000000000 65535 f \n";
   for (let i = 1; i < offsets.length; i++) {
-    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+    pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
   }
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  pdf += "trailer\n<< /Size " + (objects.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
   return Buffer.from(pdf, "utf8");
 }
 
@@ -121,6 +166,7 @@ function buildBodies(payload) {
             <span style="font-family:Georgia,serif;font-size:16px;">${escapeHtml(question || "(no question written)")}</span>
           </p>
           <p style="margin:16px 0 8px;color:#b3a394;font-size:13px;">Spread: <strong style="color:#f3eadf;">${escapeHtml(spreadName || "")}</strong></p>
+          ${payload.plain ? `<div style="margin-top:14px;white-space:pre-wrap;font-size:14px;line-height:1.5;">${escapeHtml(payload.plain)}</div>` : ""}
         </td></tr>
         <tr><td style="padding:0 16px 8px;">
           <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rows}</table>
@@ -142,6 +188,9 @@ function buildBodies(payload) {
     "",
     `Question: ${question || "(none)"}`,
     `Spread: ${spreadName || ""}`,
+    "",
+    payload.plain ? `What this means for you:\n${payload.plain}` : "",
+    payload.advice ? `A possible next step: ${payload.advice}` : "",
     "",
     ...(draws || []).map(
       (d, i) =>
@@ -286,10 +335,17 @@ export default async function handler(req, res) {
     }
 
     const payload = {
-      question: body.question,
-      spreadName: body.spreadName,
-      draws: body.draws,
+      question: String(body.question || "").slice(0, 500),
+      spreadName: String(body.spreadName || "").slice(0, 80),
+      draws: body.draws.slice(0, 12).map((d) => ({
+        position: String(d.position || "").slice(0, 80),
+        cardName: String(d.cardName || "").slice(0, 80),
+        reversed: Boolean(d.reversed),
+        meaning: String(d.meaning || "").slice(0, 500),
+      })),
       name,
+      plain: String(body.plain || "").slice(0, 8000),
+      advice: String(body.advice || "").slice(0, 800),
     };
     const { html, text } = buildBodies(payload);
     const pdfBuffer = buildPdf(payload);

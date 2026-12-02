@@ -75,6 +75,7 @@ export function drawSpread(spreadId, question = "", random = Math.random) {
   const suitPattern = detectSuitPattern(draws);
   const summary = summarizeReading(draws, q);
   const advice = extractAdvice(draws, q);
+  const plain = plainReading(q, draws);
   const narrative = narrate(q, spread.name, draws, { assessment, suitPattern });
 
   return {
@@ -85,6 +86,7 @@ export function drawSpread(spreadId, question = "", random = Math.random) {
     narrative,
     summary,
     advice,
+    plain,
     suitPattern,
     highStakes: assessment.highStakes,
     warning: assessment.warning,
@@ -114,6 +116,39 @@ export function summarizeReading(draws, question) {
       text: `${d.card.name} (${orient}) ${soft}: ${d.meaning}`,
     };
   });
+}
+
+const FUTURE_SEATS = new Set(["future", "near", "outcome", "lean"]);
+
+export function plainReading(question, draws) {
+  const lines = [];
+  lines.push(
+    question
+      ? `You asked: "${question}".`
+      : "You did not write a question, so this is a general look at the cards.",
+  );
+  lines.push(
+    "No name, birthday, or age was used. The cards were shuffled and drawn at random. What follows is a simple explanation of those exact cards. It is not a promise about what will happen.",
+  );
+  for (const d of draws) {
+    const face = d.reversed ? "upside down" : "right side up";
+    const orient = d.reversed
+      ? "Upside down does not mean bad luck. It means this idea may be stuck, quiet, or happening on the inside."
+      : "Right side up means this idea is easier to see right now.";
+    const seat = FUTURE_SEATS.has(d.positionId)
+      ? "This place in the spread is about later. It is a maybe, if nothing important changes. It is not a fact."
+      : `This place in the spread is called ${d.position}.`;
+    lines.push(
+      `${d.position}: you got ${d.card.name}, ${face}. ${seat} In simple words: ${d.meaning} ${orient}`,
+    );
+  }
+  const story = draws
+    .map((d) => `${d.position.toLowerCase()} points at ${d.card.name}`)
+    .join(", then ");
+  lines.push(
+    `All together: ${story}. Read that as one little story. If a sentence does not sound like your life, skip it. A reading can feel accurate because the words are broad and you remember the part that fits. That can help you think. It does not mean the future is already known.`,
+  );
+  return lines.join("\n\n");
 }
 
 export function extractAdvice(draws, question) {

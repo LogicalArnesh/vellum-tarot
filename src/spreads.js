@@ -35,6 +35,43 @@ export const SPREADS = {
       { id: "advice", name: "Advice", prompt: "A useful next posture. Advice is not a command." },
     ],
   },
+  heart: {
+    id: "heart",
+    name: "Love",
+    blurb: "You, them, the bond, what is unclear, and a possibility.",
+    when: "The question is about love, dating, or a relationship.",
+    positions: [
+      { id: "you", name: "You", prompt: "Where you are in this, emotionally." },
+      { id: "them", name: "Them", prompt: "A symbol for the other person — not a fact about them." },
+      { id: "bond", name: "The bond", prompt: "What the connection itself is like." },
+      { id: "fog", name: "What is unclear", prompt: "The part you cannot actually know yet." },
+      { id: "lean", name: "A possibility", prompt: "A direction that could open. Not a guarantee." },
+    ],
+  },
+  voice: {
+    id: "voice",
+    name: "Communication",
+    blurb: "What is said, what is not, and how to speak.",
+    when: "The question is about talking, texting, or a misunderstanding.",
+    positions: [
+      { id: "said", name: "What is said", prompt: "What is actually being spoken." },
+      { id: "unsaid", name: "What is unsaid", prompt: "What is being guessed or avoided." },
+      { id: "bridge", name: "How to speak", prompt: "A clearer way to say the real thing." },
+    ],
+  },
+  bond: {
+    id: "bond",
+    name: "Compatibility",
+    blurb: "You, them, together, friction, and what helps.",
+    when: "You want to look at how two people fit.",
+    positions: [
+      { id: "you", name: "You", prompt: "What you bring into this pairing." },
+      { id: "them", name: "Them", prompt: "A symbol for what they may bring — not a reading of their mind." },
+      { id: "together", name: "Together", prompt: "What the pairing is like when it works." },
+      { id: "friction", name: "Friction", prompt: "Where the same snag keeps showing up." },
+      { id: "helps", name: "What helps", prompt: "What would help, starting with what you can do." },
+    ],
+  },
   choice: {
     id: "choice",
     name: "Choice A / Choice B / Guidance",

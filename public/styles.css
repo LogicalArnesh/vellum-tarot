@@ -133,6 +133,13 @@ textarea:focus {
 .btn:hover { filter: brightness(1.06); }
 .btn:active { transform: scale(0.98); }
 .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-ghost {
+  background: transparent;
+  color: var(--fg);
+  border: 1px solid var(--border);
+  font-weight: 600;
+}
+.share-actions .btn { width: auto; margin-top: 0; padding: 0 0.9rem; }
 
 .howto {
   margin: 1.25rem 0 0;
@@ -338,6 +345,41 @@ textarea:focus {
 @keyframes rise {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
+}
+.card.has-art {
+  padding: 0;
+  overflow: hidden;
+  background: #1a140f;
+  position: relative;
+}
+.card-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #f6efe4;
+}
+.card-art.is-rev { transform: rotate(180deg); }
+.card-fallback { display: none; }
+.card.art-missing .card-fallback {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 0.7rem;
+}
+.card.art-missing .card-art { display: none; }
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+.email-title { margin-top: 0.35rem; }
+#suggest-spread { margin-top: 0.75rem; }
+.explain-box h2 {
+  font-family: var(--display);
+  font-weight: 500;
+  margin: 0 0 0.35rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .card-wrap { animation: none; }
