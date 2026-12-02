@@ -8,6 +8,7 @@ const state = {
   question: "",
   reading: null,
   journal: [],
+  emailStatus: "",
 };
 
 const el = {
@@ -96,7 +97,57 @@ function renderReading() {
       .split("\n\n")
       .map((p) => `<p>${p}</p>`)
       .join("")}
-    <p class="disclaimer">Symbolic and subjective. Not for medical, legal, financial, or high-stakes decisions. Popularity is not evidence.</p>`;
+    <p class="disclaimer">Symbolic and subjective. Not for medical, legal, financial, or high-stakes decisions. Popularity is not evidence.</p>
+    <div class="report-box">
+      <h3>Email this report</h3>
+      <p class="report-hint">We send a professional copy from Nexus AI to your inbox. Optional name appears in the greeting.</p>
+      <div class="report-fields">
+        <input type="text" id="report-name" class="field-input" placeholder="Your name (optional)" maxlength="80" />
+        <input type="email" id="report-email" class="field-input" placeholder="you@email.com" required />
+        <button type="button" class="btn" id="send-report">Send report</button>
+      </div>
+      <p class="report-status" id="report-status" role="status">${state.emailStatus}</p>
+    </div>`;
+
+  const sendBtn = document.getElementById("send-report");
+  const statusEl = document.getElementById("report-status");
+  sendBtn?.addEventListener("click", async () => {
+    const email = document.getElementById("report-email")?.value?.trim() || "";
+    const name = document.getElementById("report-name")?.value?.trim() || "";
+    if (!email) {
+      state.emailStatus = "Please enter your email.";
+      if (statusEl) statusEl.textContent = state.emailStatus;
+      return;
+    }
+    sendBtn.disabled = true;
+    state.emailStatus = "Sending…";
+    if (statusEl) statusEl.textContent = state.emailStatus;
+    try {
+      const res = await fetch("/api/send-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          name,
+          question: state.reading.question,
+          spreadName: state.reading.spreadName,
+          draws: state.reading.draws.map((d) => ({
+            position: d.position,
+            cardName: d.card.name,
+            reversed: d.reversed,
+            meaning: d.meaning,
+          })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not send.");
+      state.emailStatus = data.message || "Sent. Check inbox and spam.";
+    } catch (err) {
+      state.emailStatus = err instanceof Error ? err.message : "Could not send.";
+    }
+    if (statusEl) statusEl.textContent = state.emailStatus;
+    sendBtn.disabled = false;
+  });
 }
 
 function renderJournal() {
@@ -122,6 +173,7 @@ function renderJournal() {
   el.journal.querySelectorAll("[data-j]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.reading = state.journal[Number(btn.dataset.j)];
+      state.emailStatus = "";
       renderReading();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
@@ -134,6 +186,7 @@ el.question.addEventListener("input", () => {
 
 el.draw.addEventListener("click", () => {
   state.reading = drawSpread(state.spreadId, state.question);
+  state.emailStatus = "";
   state.journal = [state.reading, ...state.journal].slice(0, 6);
   saveJournal();
   renderReading();
