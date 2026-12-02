@@ -46,6 +46,46 @@ export function assessQuestion(question) {
   };
 }
 
+/** Build simple chart data for the reading view. Never percentages of success. */
+export function buildCharts(draws) {
+  if (!draws || !draws.length) {
+    return {
+      total: 0,
+      suits: { cups: 0, swords: 0, wands: 0, pentacles: 0, major: 0 },
+      orientation: { upright: 0, reversed: 0 },
+      arcana: { major: 0, minor: 0 },
+      themes: [],
+    };
+  }
+  const suits = { cups: 0, swords: 0, wands: 0, pentacles: 0, major: 0 };
+  const orientation = { upright: 0, reversed: 0 };
+  const arcana = { major: 0, minor: 0 };
+  for (const d of draws) {
+    const s = d.card.suit;
+    if (suits[s] !== undefined) suits[s] += 1;
+    else if (s === "major") suits.major += 1;
+    if (d.reversed) orientation.reversed += 1;
+    else orientation.upright += 1;
+    if (d.card.arcana === "major") arcana.major += 1;
+    else arcana.minor += 1;
+  }
+  const themes = [];
+  if (suits.cups >= 2) themes.push("Feeling and connection themes appear more than once");
+  if (suits.swords >= 2) themes.push("Thought, clarity, or tension themes appear more than once");
+  if (suits.wands >= 2) themes.push("Drive and action themes appear more than once");
+  if (suits.pentacles >= 2) themes.push("Practical and material themes appear more than once");
+  if (arcana.major >= 2) themes.push("Larger life themes (Major Arcana) are prominent");
+  if (orientation.reversed > orientation.upright) themes.push("More reversed cards — inward, delayed, or blocked energy may be present");
+  else if (orientation.upright > orientation.reversed) themes.push("Mostly upright — themes may be more open and accessible");
+  return {
+    total: draws.length,
+    suits,
+    orientation,
+    arcana,
+    themes,
+  };
+}
+
 export function drawSpread(spreadId, question = "", random = Math.random) {
   const spread = SPREADS[spreadId];
   if (!spread) throw new Error(`Unknown spread: ${spreadId}`);
@@ -77,6 +117,7 @@ export function drawSpread(spreadId, question = "", random = Math.random) {
   const advice = extractAdvice(draws, q);
   const plain = plainReading(q, draws);
   const narrative = narrate(q, spread.name, draws, { assessment, suitPattern });
+  const charts = buildCharts(draws);
 
   return {
     spreadId,
@@ -88,6 +129,7 @@ export function drawSpread(spreadId, question = "", random = Math.random) {
     advice,
     plain,
     suitPattern,
+    charts,
     highStakes: assessment.highStakes,
     warning: assessment.warning,
   };
