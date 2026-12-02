@@ -37,7 +37,7 @@ export const SPREADS = {
   },
   heart: {
     id: "heart",
-    name: "Love",
+    name: "Love & Relationship",
     blurb: "You, them, the bond, what is unclear, and a possibility.",
     when: "The question is about love, dating, or a relationship.",
     positions: [
@@ -81,6 +81,52 @@ export const SPREADS = {
       { id: "a", name: "Choice A", prompt: "Energy around the first option — its pull and cost." },
       { id: "b", name: "Choice B", prompt: "Energy around the second option — its pull and cost." },
       { id: "guide", name: "How to choose", prompt: "A lens for deciding, not a forced answer." },
+    ],
+  },
+  career: {
+    id: "career",
+    name: "Career & Studies",
+    blurb: "Where you are, what blocks progress, and a useful next move.",
+    when: "Work, school, exams, or long-term direction questions.",
+    positions: [
+      { id: "current", name: "Where you are", prompt: "Your current position or approach to the work." },
+      { id: "block", name: "What blocks", prompt: "The obstacle or pattern that slows progress." },
+      { id: "next", name: "Next move", prompt: "A practical posture or step that may help." },
+    ],
+  },
+  growth: {
+    id: "growth",
+    name: "Personal Growth",
+    blurb: "What is ready to change, what holds you, and a gentle direction.",
+    when: "Self-reflection, habits, identity, or inner work.",
+    positions: [
+      { id: "ready", name: "Ready to grow", prompt: "What is already shifting or asking for attention." },
+      { id: "holds", name: "What holds you", prompt: "The habit, fear, or story that keeps the old pattern." },
+      { id: "direction", name: "Gentle direction", prompt: "A small, sustainable orientation to try." },
+    ],
+  },
+  heal: {
+    id: "heal",
+    name: "Healing & Moving Forward",
+    blurb: "What still hurts, what is already healing, and how to keep going.",
+    when: "After a breakup, loss, disappointment, or emotional difficulty.",
+    positions: [
+      { id: "wound", name: "What still hurts", prompt: "The part that still needs acknowledgment." },
+      { id: "healing", name: "What is healing", prompt: "Evidence that recovery is already underway." },
+      { id: "path", name: "How to keep going", prompt: "A kind next step that does not force speed." },
+    ],
+  },
+  path: {
+    id: "path",
+    name: "Relationship & Future Path",
+    blurb: "The connection now, possible directions, and what supports both people.",
+    when: "You are asking about a relationship's possible future or mutual readiness.",
+    positions: [
+      { id: "now", name: "The connection now", prompt: "How the bond feels and functions at present." },
+      { id: "you_work", name: "What you can work on", prompt: "Your side of the dynamic — actions and attitude within your control." },
+      { id: "space", name: "Space & respect", prompt: "How space, timing, and respect may matter." },
+      { id: "possible", name: "A possible path", prompt: "One direction the relationship could take if both people are ready. Not a prediction." },
+      { id: "support", name: "What supports both", prompt: "Habits or attitudes that would help whichever path unfolds." },
     ],
   },
   celtic: {
