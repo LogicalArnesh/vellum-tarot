@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vellum — a reflective tarot table</title>
+    <meta
+      name="description"
+      content="A 78-card Rider–Waite–Smith style tarot table for reflection. Fair draws, upright and reversed meanings, classic spreads. Not a predictor."
+    />
+    <meta name="theme-color" content="#14110e" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Outfit:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./public/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div>
+          <p class="kicker">A MIRROR, NOT A FORECAST</p>
+          <h1>Vellum</h1>
+          <p class="lede">
+            A 78-card table in the Rider–Waite order. Ask something open, choose a spread, and read the
+            cards against their positions.
+          </p>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div>
+          <label for="question">Your question</label>
+          <textarea
+            id="question"
+            maxlength="240"
+            placeholder="What do I need to understand about this, not what will happen?"
+          ></textarea>
+
+          <p style="margin: 1rem 0 0; font-weight: 600; font-size: 0.9rem">Spread</p>
+          <div id="spreads" class="spread-list"></div>
+          <button type="button" class="btn" id="draw">Draw 3 cards</button>
+
+          <ol class="howto">
+            <li><span>1</span> Ask an open question. Yes-or-no flattens a spread built for context.</li>
+            <li><span>2</span> Match the spread to the depth. Three cards for a situation. Ten only when you will sit with it.</li>
+            <li><span>3</span> Read the position first, then the card. The same card answers a different question in each seat.</li>
+            <li><span>4</span> Read the line as one sentence. Shared suits talk about the same kind of life.</li>
+            <li><span>5</span> A reversed card is the same symbol under strain, blocked, or turned inward — not a curse.</li>
+          </ol>
+        </div>
+
+        <div>
+          <div id="table" class="cloth"></div>
+          <article id="reading" hidden></article>
+        </div>
+      </section>
+
+      <section id="journal"></section>
+    </div>
+    <script type="module" src="./public/app.js"></script>
+  </body>
+</html>
