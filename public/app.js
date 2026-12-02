@@ -1,9 +1,9 @@
 import { SPREAD_LIST } from "../src/spreads.js";
-import { drawSpread } from "../src/draw.js";
+import { drawSpread, buildCharts } from "../src/draw.js";
 import { copyReport, downloadReportPdf, downloadReportText } from "./share.js";
 
 const JOURNAL_KEY = "vellum-journal-v1";
-const AGE_KEY = "vellum-age-ok";
+const NOTICE_KEY = "vellum-notice-ok";
 
 function escapeHtml(s) {
   return String(s)
@@ -20,8 +20,9 @@ const state = {
   reading: null,
   journal: [],
   emailStatus: "",
-  ageOk: localStorage.getItem(AGE_KEY) === "1",
+  noticeOk: localStorage.getItem(NOTICE_KEY) === "1",
   spreadLocked: false,
+  aiStatus: "",
 };
 
 const el = {
@@ -31,7 +32,7 @@ const el = {
   table: document.getElementById("table"),
   reading: document.getElementById("reading"),
   journal: document.getElementById("journal"),
-  ageGate: document.getElementById("age-gate"),
+  notice: document.getElementById("content-notice"),
   mainApp: document.getElementById("main-app"),
 };
 
@@ -111,6 +112,40 @@ function cardHtml(draw, index) {
     </figure>`;
 }
 
+function chartsHtml(charts) {
+  if (!charts) return "";
+  const { suits, orientation, arcana, themes } = charts;
+  const bar = (label, count, total, color) => {
+    const pct = total ? Math.round((count / total) * 100) : 0;
+    return `<div class="chart-row"><span class="chart-label">${escapeHtml(label)}</span><div class="chart-track"><div class="chart-fill" style="width:${pct}%;background:${color}"></div></div><span class="chart-count">${count}</span></div>`;
+  };
+  const total = charts.total || 1;
+  return `
+    <div class="charts-box explain-box">
+      <h3>Reading insights</h3>
+      <p class="report-hint">Visual summary of the cards that landed. Symbolic only — not success scores.</p>
+      <div class="charts-grid">
+        <div>
+          <p class="chart-title">Suits</p>
+          ${bar("Cups", suits.cups || 0, total, "#3d6b8c")}
+          ${bar("Swords", suits.swords || 0, total, "#4e5560")}
+          ${bar("Wands", suits.wands || 0, total, "#c45c26")}
+          ${bar("Pentacles", suits.pentacles || 0, total, "#5d7a40")}
+          ${bar("Major", suits.major || 0, total, "#8a6239")}
+        </div>
+        <div>
+          <p class="chart-title">Orientation</p>
+          ${bar("Upright", orientation.upright || 0, total, "#a8c4a0")}
+          ${bar("Reversed", orientation.reversed || 0, total, "#c4a090")}
+          <p class="chart-title" style="margin-top:0.75rem">Arcana</p>
+          ${bar("Major", arcana.major || 0, total, "#8a6239")}
+          ${bar("Minor", arcana.minor || 0, total, "#b08968")}
+        </div>
+      </div>
+      ${themes && themes.length ? `<p class="explain-pattern"><strong>Themes:</strong> ${escapeHtml(themes.join("; "))}</p>` : ""}
+    </div>`;
+}
+
 function renderReading() {
   if (!state.reading) {
     el.table.innerHTML = `
@@ -123,6 +158,7 @@ function renderReading() {
   }
 
   const r = state.reading;
+  if (!r.charts) r.charts = buildCharts(r.draws);
   const grid = r.spreadId === "celtic" ? "grid-celtic" : "grid-row";
   el.table.innerHTML = `
     <p class="kicker">${escapeHtml(r.spreadName)}</p>
@@ -141,6 +177,15 @@ function renderReading() {
     ? `<p class="warn-banner" role="alert">${escapeHtml(r.warning)}</p>`
     : "";
 
+  const aiBlock = r.aiInterpretation
+    ? `<div class="explain-box"><h2>AI-assisted reading</h2><p class="report-hint">Interpretation of the cards already drawn. The model does not choose cards.</p>${String(r.aiInterpretation)
+        .split("\n\n")
+        .map((p) => `<p>${escapeHtml(p)}</p>`)
+        .join("")}</div>`
+    : state.aiStatus
+      ? `<p class="report-status">${escapeHtml(state.aiStatus)}</p>`
+      : "";
+
   el.reading.hidden = false;
   el.reading.innerHTML = `
     ${warn}
@@ -152,11 +197,13 @@ function renderReading() {
         .map((p) => `<p>${escapeHtml(p)}</p>`)
         .join("")}
     </div>
+    ${aiBlock}
     <h2>How the cards sit together</h2>
     ${r.narrative
       .split("\n\n")
       .map((p) => `<p>${escapeHtml(p)}</p>`)
       .join("")}
+    ${chartsHtml(r.charts)}
     <div class="explain-box">
       <h3>Card by card</h3>
       <ul class="explain-list">${summaryHtml}</ul>
@@ -247,6 +294,8 @@ function renderReading() {
           summary: r.summary,
           advice: r.advice,
           plain: r.plain,
+          charts: r.charts,
+          aiInterpretation: r.aiInterpretation || "",
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -291,27 +340,53 @@ function renderJournal() {
 }
 
 function showApp() {
-  if (el.ageGate) el.ageGate.hidden = true;
+  if (el.notice) el.notice.hidden = true;
   if (el.mainApp) el.mainApp.hidden = false;
 }
 
-function bindAgeGate() {
-  if (state.ageOk) {
+function bindNotice() {
+  if (state.noticeOk) {
     showApp();
     return;
   }
-  if (el.ageGate) el.ageGate.hidden = false;
+  if (el.notice) el.notice.hidden = false;
   if (el.mainApp) el.mainApp.hidden = true;
-  document.getElementById("age-yes")?.addEventListener("click", () => {
-    localStorage.setItem(AGE_KEY, "1");
-    state.ageOk = true;
+  document.getElementById("notice-continue")?.addEventListener("click", () => {
+    localStorage.setItem(NOTICE_KEY, "1");
+    state.noticeOk = true;
     showApp();
   });
-  document.getElementById("age-no")?.addEventListener("click", () => {
-    if (el.ageGate) {
-      el.ageGate.innerHTML = `<p class="lede">Vellum is for adults (18+). Please come back when you are older, or explore with a trusted adult.</p>`;
+}
+
+async function tryAiInterpretation(reading) {
+  state.aiStatus = "Requesting AI interpretation…";
+  renderReading();
+  try {
+    const res = await fetch("/api/interpret", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        question: reading.question,
+        spreadName: reading.spreadName,
+        draws: reading.draws.map((d) => ({
+          position: d.position,
+          cardName: d.card.name,
+          reversed: d.reversed,
+          meaning: d.meaning,
+        })),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.interpretation) {
+      reading.aiInterpretation = data.interpretation;
+      state.aiStatus = "";
+    } else {
+      state.aiStatus = data.error || "AI interpretation unavailable (using built-in reading).";
     }
-  });
+  } catch {
+    state.aiStatus = "AI endpoint not reachable (using built-in reading).";
+  }
+  renderReading();
 }
 
 el.question?.addEventListener("input", () => {
@@ -330,16 +405,18 @@ document.getElementById("suggest-spread")?.addEventListener("click", () => {
   updateDrawLabel();
 });
 
-el.draw?.addEventListener("click", () => {
+el.draw?.addEventListener("click", async () => {
   state.reading = drawSpread(state.spreadId, state.question);
   state.emailStatus = "";
+  state.aiStatus = "";
   state.journal = [state.reading, ...state.journal].slice(0, 6);
   saveJournal();
   renderReading();
   renderJournal();
+  tryAiInterpretation(state.reading);
 });
 
-bindAgeGate();
+bindNotice();
 loadJournal();
 renderSpreads();
 updateDrawLabel();
