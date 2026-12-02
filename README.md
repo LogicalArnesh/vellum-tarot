@@ -5,7 +5,7 @@ Interactive **Rider–Waite–Smith style** 78-card reader for reflection and en
 
 **Repo:** [github.com/LogicalArnesh/vellum-tarot](https://github.com/LogicalArnesh/vellum-tarot)
 
-## What works (logic)
+## What works
 
 | Rule | Implementation |
 |------|----------------|
@@ -14,7 +14,10 @@ Interactive **Rider–Waite–Smith style** 78-card reader for reflection and en
 | No duplicates | Cards drawn without replacement |
 | Orientation | Each card upright/reversed with **p = 0.5** |
 | Meanings | Orientation selects upright or reversed text |
-| Spreads | Daily · Past/Present/Future · Situation/Obstacle/Advice · Celtic Cross (10) |
+| Spreads | Daily · PPF · Situation/Obstacle/Advice · Love · Compatibility · Communication · Choice · Career · Growth · Healing · Relationship Path · Celtic Cross |
+| Insights | Suit, orientation, and Major/Minor charts (symbolic counts only) |
+| AI | Optional server-side interpretation (`/api/interpret`) — model never chooses cards |
+| Reports | Copy, TXT, multi-page PDF, email with PDF attachment |
 
 Automated tests in `tests/draw.test.js` cover uniqueness, orientation mapping, and 1 000 three-card draws.
 
@@ -42,14 +45,28 @@ npx serve -l 4173 .
 
 No build step. Open `index.html` via a local static server (ES modules need HTTP).
 
+## API endpoints (serverless)
+
+| Path | Purpose |
+|------|---------|
+| `POST /api/send-report` | Email HTML + PDF (needs `SMTP_USER`, `SMTP_PASS`) |
+| `POST /api/interpret` | AI or fallback interpretation of drawn cards (`XAI_API_KEY` or `OPENAI_API_KEY`) |
+| `POST /api/analyse-question` | Category / intent / suggested spread (rule-based; AI-ready) |
+
+Keys stay on the server only. Without AI keys, interpretation falls back to structured plain-language text.
+
 ## Project layout
 
 ```
 src/deck.js      # 78 cards, upright + reversed
 src/spreads.js   # position templates + prompts
-src/draw.js      # Fisher–Yates + drawSpread + narrative
-public/app.js    # UI
+src/draw.js      # Fisher–Yates + drawSpread + charts + narrative
+public/app.js    # UI, notice, charts, AI hooks
+public/share.js  # copy / PDF / text reports
 public/styles.css
+api/send-report.js
+api/interpret.js
+api/analyse-question.js
 tests/draw.test.js
 index.html
 ```
