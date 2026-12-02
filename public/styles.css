@@ -381,6 +381,78 @@ textarea:focus {
   font-weight: 500;
   margin: 0 0 0.35rem;
 }
+
+/* Content notice */
+.age-gate {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  max-width: 36rem;
+}
+.age-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+.age-actions .btn { width: auto; margin-top: 0; padding: 0 1.1rem; }
+
+/* Charts */
+.charts-box { margin-top: 0.5rem; }
+.charts-grid {
+  display: grid;
+  gap: 1rem;
+}
+@media (min-width: 640px) {
+  .charts-grid { grid-template-columns: 1fr 1fr; }
+}
+.chart-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin: 0 0 0.4rem;
+}
+.chart-row {
+  display: grid;
+  grid-template-columns: 5.5rem 1fr 1.5rem;
+  gap: 0.4rem;
+  align-items: center;
+  margin-bottom: 0.35rem;
+  font-size: 0.82rem;
+}
+.chart-label { color: var(--muted); }
+.chart-track {
+  height: 0.45rem;
+  background: var(--surface-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.chart-fill {
+  height: 100%;
+  border-radius: 999px;
+  min-width: 2px;
+}
+.chart-count {
+  text-align: right;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: var(--accent);
+}
+.explain-list { margin: 0.4rem 0 0.8rem; padding-left: 1.1rem; }
+.explain-list li { margin-bottom: 0.35rem; }
+.warn-banner {
+  background: color-mix(in srgb, #8a4a3a 25%, transparent);
+  border: 1px solid #8a4a3a;
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  color: #f3eadf;
+  margin-bottom: 1rem;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .card-wrap { animation: none; }
 }
