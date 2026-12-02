@@ -1,6 +1,6 @@
 /**
- * Vercel serverless: send a professional tarot report email via Gmail SMTP.
- * Credentials must live in env only — never in the client bundle.
+ * Vercel serverless: professional tarot report email + PDF attachment.
+ * SMTP credentials only in env (SMTP_USER, SMTP_PASS).
  */
 
 import tls from "node:tls";
@@ -9,15 +9,82 @@ const FROM = process.env.SMTP_USER || "nexusai.production@gmail.com";
 const PASS = process.env.SMTP_PASS || "";
 
 function b64(s) {
-  return Buffer.from(s).toString("base64");
+  return Buffer.from(s, typeof s === "string" ? "utf8" : undefined).toString("base64");
 }
 
 function escapeHtml(s) {
   return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
+    .replace(/"/g, """);
+}
+
+/** Minimal single-page PDF (no external deps). */
+function buildPdf({ name, question, spreadName, draws }) {
+  const lines = [];
+  lines.push("VELLUM — TAROT READING REPORT");
+  lines.push("Powered by Nexus AI");
+  lines.push("");
+  if (name) lines.push(`Prepared for: ${name}`);
+  lines.push(`Date: ${new Date().toISOString().slice(0, 10)}`);
+  lines.push("");
+  lines.push(`Question: ${question || "(none written)"}`);
+  lines.push(`Spread: ${spreadName || ""}`);
+  lines.push("");
+  lines.push("CARDS");
+  lines.push("-----");
+  (draws || []).forEach((d, i) => {
+    lines.push(`${i + 1}. ${d.position}`);
+    lines.push(`   ${d.cardName}${d.reversed ? " (Reversed)" : " (Upright)"}`);
+    lines.push(`   ${d.meaning}`);
+    lines.push("");
+  });
+  lines.push("NOTE");
+  lines.push("----");
+  lines.push("Symbolic and subjective. A mirror for reflection, not a forecast.");
+  lines.push("Not medical, legal, academic, or financial advice.");
+  lines.push("https://vellum-tarot.vercel.app");
+
+  const esc = (t) =>
+    String(t)
+      .replace(/\\/g, "\\\\")
+      .replace(/\(/g, "\\(")
+      .replace(/\)/g, "\\)");
+
+  const contentLines = ["BT", "/F1 11 Tf", "50 780 Td", "14 TL"];
+  lines.forEach((line, idx) => {
+    if (idx === 0) contentLines.push(`(${esc(line)}) Tj`);
+    else contentLines.push(`T* (${esc(line)}) Tj`);
+  });
+  contentLines.push("ET");
+  const stream = contentLines.join("\n");
+
+  const objects = [];
+  objects.push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  objects.push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+  objects.push(
+    "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+  );
+  objects.push(
+    `4 0 obj\n<< /Length ${Buffer.byteLength(stream, "utf8")} >>\nstream\n${stream}\nendstream\nendobj\n`,
+  );
+  objects.push("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
+
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (const obj of objects) {
+    offsets.push(Buffer.byteLength(pdf, "utf8"));
+    pdf += obj;
+  }
+  const xref = Buffer.byteLength(pdf, "utf8");
+  pdf += `xref\n0 ${objects.length + 1}\n`;
+  pdf += "0000000000 65535 f \n";
+  for (let i = 1; i < offsets.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "utf8");
 }
 
 function buildBodies(payload) {
@@ -29,7 +96,7 @@ function buildBodies(payload) {
       <tr>
         <td style="padding:12px 14px;border-bottom:1px solid #3a3128;vertical-align:top;color:#d7c4a3;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">${i + 1}. ${escapeHtml(d.position)}</td>
         <td style="padding:12px 14px;border-bottom:1px solid #3a3128;">
-          <div style="font-family:Georgia,serif;font-size:16px;color:#f3eadf;margin-bottom:4px;">${escapeHtml(d.cardName)}${d.reversed ? " <span style='color:#c4a090'>(Reversed)</span>" : ""}</div>
+          <div style="font-family:Georgia,serif;font-size:16px;color:#f3eadf;margin-bottom:4px;">${escapeHtml(d.cardName)}${d.reversed ? " <span style='color:#c4a090'>(Reversed)</span>" : " <span style='color:#a8c4a0'>(Upright)</span>"}</div>
           <div style="font-size:13px;color:#b3a394;line-height:1.45;">${escapeHtml(d.meaning)}</div>
         </td>
       </tr>`,
@@ -44,11 +111,11 @@ function buildBodies(payload) {
         <tr><td style="padding:28px 28px 12px;">
           <div style="font-size:11px;letter-spacing:0.22em;color:#d7c4a3;text-transform:uppercase;">A mirror, not a forecast</div>
           <h1 style="margin:10px 0 0;font-family:Georgia,serif;font-weight:500;font-size:28px;color:#f3eadf;">Vellum reading report</h1>
-          <p style="margin:8px 0 0;color:#b3a394;font-size:14px;">Powered by Nexus AI</p>
+          <p style="margin:8px 0 0;color:#b3a394;font-size:14px;">Powered by Nexus AI${name ? ` · Prepared for ${escapeHtml(name)}` : ""}</p>
         </td></tr>
         <tr><td style="padding:8px 28px 20px;color:#f3eadf;font-size:15px;line-height:1.55;">
           <p style="margin:0 0 12px;">${greeting}</p>
-          <p style="margin:0 0 12px;">Here is your reflective tarot report. This is symbolic guidance for thinking — not medical, legal, or academic advice, and not a guaranteed outcome.</p>
+          <p style="margin:0 0 12px;">Here is your reflective tarot report, with a PDF attached for your records. This is symbolic guidance for thinking — not medical, legal, or academic advice, and not a guaranteed outcome.</p>
           <p style="margin:0;padding:12px 14px;background:#14110e;border-radius:10px;border:1px solid #3a3128;">
             <span style="color:#d7c4a3;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">Your question</span><br/>
             <span style="font-family:Georgia,serif;font-size:16px;">${escapeHtml(question || "(no question written)")}</span>
@@ -59,7 +126,7 @@ function buildBodies(payload) {
           <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rows}</table>
         </td></tr>
         <tr><td style="padding:16px 28px 28px;color:#b3a394;font-size:12px;line-height:1.5;">
-          <p style="margin:0 0 10px;">Read position first, then the card, then the whole line as one story. Redrawing until it “feels nicer” teaches the deck to flatter you.</p>
+          <p style="margin:0 0 10px;">Read position first, then the card, then the whole line as one story. A PDF copy is attached to this email.</p>
           <p style="margin:0;">— Nexus AI · Vellum<br/><a href="https://vellum-tarot.vercel.app" style="color:#b08968;">vellum-tarot.vercel.app</a></p>
         </td></tr>
       </table>
@@ -69,6 +136,7 @@ function buildBodies(payload) {
 
   const textLines = [
     "Vellum reading report · Powered by Nexus AI",
+    name ? `Prepared for: ${name}` : "",
     "",
     name ? `Hello ${name},` : "Hello,",
     "",
@@ -77,17 +145,17 @@ function buildBodies(payload) {
     "",
     ...(draws || []).map(
       (d, i) =>
-        `${i + 1}. ${d.position} — ${d.cardName}${d.reversed ? " (Reversed)" : ""}\n   ${d.meaning}`,
+        `${i + 1}. ${d.position} — ${d.cardName}${d.reversed ? " (Reversed)" : " (Upright)"}\n   ${d.meaning}`,
     ),
     "",
-    "Symbolic and subjective. Not a forecast.",
+    "A PDF is attached. Symbolic and subjective. Not a forecast.",
     "— Nexus AI · https://vellum-tarot.vercel.app",
-  ];
+  ].filter((x) => x !== undefined);
 
   return { html, text: textLines.join("\n") };
 }
 
-function smtpSend({ to, subject, html, text }) {
+function smtpSend({ to, subject, html, text, pdfBuffer, pdfName }) {
   return new Promise((resolve, reject) => {
     if (!PASS) {
       reject(new Error("Email is not configured on the server."));
@@ -98,27 +166,42 @@ function smtpSend({ to, subject, html, text }) {
       () => {
         let step = 0;
         let buf = "";
-        const boundary = `vellum_${Date.now()}`;
+        const mix = `mix_${Date.now()}`;
+        const alt = `alt_${Date.now()}`;
+        const pdfB64 = pdfBuffer.toString("base64").replace(/(.{76})/g, "$1\r\n");
+
         const mime = [
           `From: Nexus AI <${FROM}>`,
           `To: ${to}`,
           `Subject: ${subject}`,
           "MIME-Version: 1.0",
-          `Content-Type: multipart/alternative; boundary="${boundary}"`,
+          `Content-Type: multipart/mixed; boundary="${mix}"`,
           "",
-          `--${boundary}`,
+          `--${mix}`,
+          `Content-Type: multipart/alternative; boundary="${alt}"`,
+          "",
+          `--${alt}`,
           "Content-Type: text/plain; charset=utf-8",
           "Content-Transfer-Encoding: 8bit",
           "",
           text,
           "",
-          `--${boundary}`,
+          `--${alt}`,
           "Content-Type: text/html; charset=utf-8",
           "Content-Transfer-Encoding: 8bit",
           "",
           html,
           "",
-          `--${boundary}--`,
+          `--${alt}--`,
+          "",
+          `--${mix}`,
+          `Content-Type: application/pdf; name="${pdfName}"`,
+          "Content-Transfer-Encoding: base64",
+          `Content-Disposition: attachment; filename="${pdfName}"`,
+          "",
+          pdfB64,
+          "",
+          `--${mix}--`,
           "",
         ].join("\r\n");
 
@@ -133,7 +216,7 @@ function smtpSend({ to, subject, html, text }) {
             const code = Number(line.slice(0, 3));
             try {
               if (step === 0 && code === 220) {
-                write(`EHLO vellum.nexus`);
+                write("EHLO vellum.nexus");
                 step = 1;
               } else if (step === 1 && code === 250) {
                 if (line.startsWith("250 ")) {
@@ -175,7 +258,7 @@ function smtpSend({ to, subject, html, text }) {
         socket.on("error", reject);
       },
     );
-    socket.setTimeout(25000, () => {
+    socket.setTimeout(30000, () => {
       socket.destroy();
       reject(new Error("SMTP timeout"));
     });
@@ -194,6 +277,7 @@ export default async function handler(req, res) {
     const email = String(body.email || "")
       .trim()
       .toLowerCase();
+    const name = String(body.name || "").trim().slice(0, 80);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return res.status(400).json({ error: "Please enter a valid email address." });
     }
@@ -201,16 +285,25 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Draw a reading before sending a report." });
     }
 
-    const { html, text } = buildBodies({
+    const payload = {
       question: body.question,
       spreadName: body.spreadName,
       draws: body.draws,
-      name: body.name,
-    });
+      name,
+    };
+    const { html, text } = buildBodies(payload);
+    const pdfBuffer = buildPdf(payload);
+    const safe = (name || "reader").replace(/[^a-zA-Z0-9-_ ]/g, "").trim() || "reader";
+    const pdfName = `Vellum-Report-${safe.replace(/\s+/g, "-")}.pdf`;
+    const subject = name
+      ? `Your Vellum tarot report, ${name}`
+      : `Your Vellum tarot report · ${body.spreadName || "Reading"}`;
 
-    const subject = `Your Vellum tarot report · ${body.spreadName || "Reading"}`;
-    await smtpSend({ to: email, subject, html, text });
-    return res.status(200).json({ ok: true, message: "Report sent. Check your inbox (and spam)." });
+    await smtpSend({ to: email, subject, html, text, pdfBuffer, pdfName });
+    return res.status(200).json({
+      ok: true,
+      message: "Report sent with PDF attached. Check inbox and spam.",
+    });
   } catch (err) {
     console.error("send-report", err);
     return res.status(500).json({
