@@ -25,12 +25,27 @@ export function mulberry32(seed) {
   };
 }
 
-/**
- * Draw a full reading for a spread.
- * - No replacement (unique cards)
- * - Each card independently upright or reversed with p = 0.5
- * - Meaning selected from the matching orientation
- */
+const SUIT_LABEL = {
+  wands: "drive and projects (Wands)",
+  cups: "feelings and relationships (Cups)",
+  swords: "thoughts and conflict (Swords)",
+  pentacles: "work, body, and material life (Pentacles)",
+  major: "larger life themes (Major Arcana)",
+};
+
+const HIGH_STAKES =
+  /\b(diagnos|disease|cancer|suicid|self[-\s]?harm|kill myself|overdose|legal advice|lawsuit|invest|stock tip|crypto tip|will i die|pregnancy test|abort)\b/i;
+
+export function assessQuestion(question) {
+  const q = String(question || "");
+  return {
+    highStakes: HIGH_STAKES.test(q),
+    warning: HIGH_STAKES.test(q)
+      ? "This question touches medical, legal, financial, or crisis themes. Tarot can only offer symbolic perspective. Please seek a qualified professional for decisions that affect health, safety, money, or the law."
+      : null,
+  };
+}
+
 export function drawSpread(spreadId, question = "", random = Math.random) {
   const spread = SPREADS[spreadId];
   if (!spread) throw new Error(`Unknown spread: ${spreadId}`);
@@ -55,61 +70,102 @@ export function drawSpread(spreadId, question = "", random = Math.random) {
     };
   });
 
+  const q = question.trim();
+  const assessment = assessQuestion(q);
+  const suitPattern = detectSuitPattern(draws);
+  const summary = summarizeReading(draws, q);
+  const advice = extractAdvice(draws, q);
+  const narrative = narrate(q, spread.name, draws, { assessment, suitPattern });
+
   return {
     spreadId,
     spreadName: spread.name,
-    question: question.trim(),
+    question: q,
     draws,
-    narrative: narrate(question.trim(), spread.name, draws),
+    narrative,
+    summary,
+    advice,
+    suitPattern,
+    highStakes: assessment.highStakes,
+    warning: assessment.warning,
   };
 }
 
-const SUIT_LABEL = {
-  wands: "drive and projects (Wands)",
-  cups: "feelings and relationships (Cups)",
-  swords: "thoughts and conflict (Swords)",
-  pentacles: "work, body, and material life (Pentacles)",
-  major: "larger life themes (Major Arcana)",
-};
+export function detectSuitPattern(draws) {
+  if (!draws || draws.length < 2) return null;
+  const counts = {};
+  for (const d of draws) {
+    const s = d.card.suit;
+    counts[s] = (counts[s] || 0) + 1;
+  }
+  const repeated = Object.entries(counts).filter(([, n]) => n >= 2);
+  if (!repeated.length) return null;
+  return repeated.map(([s, n]) => `${n}× ${SUIT_LABEL[s] || s}`).join("; ");
+}
 
-export function narrate(question, spreadName, draws) {
+export function summarizeReading(draws, question) {
+  return draws.map((d) => {
+    const orient = d.reversed ? "reversed" : "upright";
+    const soft = d.reversed
+      ? `may point to a blocked, delayed, or inward side of this theme`
+      : `may be highlighting this theme`;
+    return {
+      position: d.position,
+      text: `${d.card.name} (${orient}) ${soft}: ${d.meaning}`,
+    };
+  });
+}
+
+export function extractAdvice(draws, question) {
+  const adviceCard =
+    draws.find((d) => /advice|guidance|how to choose|focus/i.test(d.position)) ||
+    draws[draws.length - 1];
+  if (!adviceCard) {
+    return "Consider one small, concrete next step instead of waiting for a perfect moment.";
+  }
+  const q = (question || "").toLowerCase();
+  const studyish = /stud|exam|school|learn|course|college|university/.test(q);
+  if (studyish) {
+    return `You might treat “${adviceCard.card.name}” as a cue to take one practical study action now (for example a focused 25-minute block) rather than waiting until everything feels complete.`;
+  }
+  return `You might let “${adviceCard.card.name}” (${adviceCard.reversed ? "reversed" : "upright"}) suggest a next posture: ${adviceCard.meaning} Consider one small step that matches that tone.`;
+}
+
+export function narrate(question, spreadName, draws, extras = {}) {
   const lead = question
     ? `You asked: “${question}” This ${spreadName} is a mirror for that question, not a forecast.`
     : `This ${spreadName} is a mirror, not a forecast.`;
 
   const lines = draws.map((draw) => {
     const face = draw.reversed ? "reversed" : "upright";
-    return `${draw.position} — ${draw.card.name} (${face}). ${draw.prompt} ${draw.meaning}`;
+    const orientHint = draw.reversed
+      ? "In reverse, this may show a blocked, internal, or delayed side of the theme."
+      : "Upright, this may show the theme moving more openly.";
+    return `${draw.position} — ${draw.card.name} (${face}). ${draw.prompt} ${draw.meaning} ${orientHint}`;
   });
 
   const parts = [lead, ...lines];
 
-  if (draws.length >= 2) {
-    const counts = {};
-    for (const d of draws) {
-      const s = d.card.suit;
-      counts[s] = (counts[s] || 0) + 1;
-    }
-    const repeated = Object.entries(counts).filter(([, n]) => n >= 2);
-    if (repeated.length) {
-      const labels = repeated
-        .map(([s, n]) => `${n} cards of ${SUIT_LABEL[s] || s}`)
-        .join("; ");
-      parts.push(
-        `Pattern in this draw: ${labels}. Shared suits often point to the same kind of life theme in this question.`,
-      );
-    }
+  if (extras.assessment?.warning) {
+    parts.unshift(extras.assessment.warning);
+  }
+
+  if (extras.suitPattern) {
+    parts.push(
+      `Pattern in this draw: ${extras.suitPattern}. Shared suits may point to the same kind of life theme in this question.`,
+    );
+  } else if (draws.length >= 2) {
     const majors = draws.filter((d) => d.card.arcana === "major").length;
     if (majors >= 2) {
       parts.push(
-        `${majors} Major Arcana cards appear — the spread leans toward larger themes rather than a single small detail.`,
+        `${majors} Major Arcana cards appear — the spread may lean toward larger themes rather than a single small detail.`,
       );
     }
   }
 
   const close =
     draws.length >= 3
-      ? "Read the line as one sentence: what shaped this, what is here, and what the pattern is leaning toward. Treat the future card as a tendency if nothing changes, not a fixed fate."
+      ? "Read the line as one sentence: what shaped this, what is here, and what the pattern may be leaning toward. Treat any “future” or “outcome” card as a tendency if nothing changes, not a fixed fate. You still choose the next step."
       : "Sit with the single card before you draw another. Redrawing to get a kinder face teaches the deck to flatter you.";
 
   parts.push(close);
