@@ -78,6 +78,10 @@ function suggestSpread(question) {
   if (/\b(or\b|versus|\bvs\b|choose between|which (one|option|path))\b/.test(q)) return "choice";
   if (/\b(text|argument|fight|misunderstand|communicat|talk|silent|ghost)\b/.test(q)) return "voice";
   if (/\b(compatib|between us|our relationship|fit with|work out with)\b/.test(q)) return "bond";
+  if (/\b(heal|move on|moving on|breakup|break-up|heartbroken|grief|loss|recover|let go)\b/.test(q)) return "heal";
+  if (/\b(career|job|work|boss|interview|promotion|salary|office|studies|exam|school|college|university|study)\b/.test(q)) return "career";
+  if (/\b(grow|growth|habit|self[-\s]?esteem|confidence|identity|who am i|inner work)\b/.test(q)) return "growth";
+  if (/\b(future (of|with|for)|long[-\s]?term|together long|happy (relationship|future)|will we|could we)\b/.test(q)) return "path";
   if (/\b(love|crush|dating|relationship|partner|boyfriend|girlfriend|husband|wife|romance|marriage)\b/.test(q)) {
     return "heart";
   }
