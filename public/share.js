@@ -9,14 +9,20 @@ function ascii(s) {
 
 export function formatReport(reading) {
   const lines = [];
-  lines.push("VELLUM TAROT");
-  lines.push("A mirror, not a forecast.");
+  lines.push("VELLUM TAROT REPORT");
+  lines.push("A mirror, not a forecast. Powered by Nexus AI.");
+  lines.push(`Date: ${new Date().toISOString().slice(0, 10)}`);
   lines.push("");
   lines.push(`Spread: ${reading.spreadName}`);
   lines.push(`Question: ${reading.question || "(none written)"}`);
   lines.push("");
   lines.push("WHAT THIS MEANS FOR YOU");
   lines.push(reading.plain || "");
+  if (reading.aiInterpretation) {
+    lines.push("");
+    lines.push("AI-ASSISTED INTERPRETATION");
+    lines.push(reading.aiInterpretation);
+  }
   lines.push("");
   lines.push("THE CARDS");
   (reading.draws || []).forEach((d, i) => {
@@ -26,7 +32,19 @@ export function formatReport(reading) {
     );
     lines.push(d.meaning);
   });
-  if (reading.suitPattern) {
+  if (reading.charts) {
+    const c = reading.charts;
+    lines.push("");
+    lines.push("READING INSIGHTS (symbolic counts only)");
+    lines.push(
+      `Suits — Cups: ${c.suits?.cups || 0}, Swords: ${c.suits?.swords || 0}, Wands: ${c.suits?.wands || 0}, Pentacles: ${c.suits?.pentacles || 0}, Major: ${c.suits?.major || 0}`,
+    );
+    lines.push(
+      `Orientation — Upright: ${c.orientation?.upright || 0}, Reversed: ${c.orientation?.reversed || 0}`,
+    );
+    lines.push(`Arcana — Major: ${c.arcana?.major || 0}, Minor: ${c.arcana?.minor || 0}`);
+    if (c.themes?.length) lines.push(`Themes: ${c.themes.join("; ")}`);
+  } else if (reading.suitPattern) {
     lines.push("");
     lines.push(`Pattern: ${reading.suitPattern}`);
   }
@@ -38,7 +56,9 @@ export function formatReport(reading) {
     lines.push(reading.warning);
   }
   lines.push("");
-  lines.push("Not medical, legal, or financial advice. Future cards are possibilities, not guarantees.");
+  lines.push("Disclaimer: Symbolic and subjective. Not medical, legal, academic, or financial advice.");
+  lines.push("Future-leaning positions are possibilities if nothing important changes — not guarantees.");
+  lines.push("https://vellum-tarot.vercel.app");
   return lines.join("\n");
 }
 
