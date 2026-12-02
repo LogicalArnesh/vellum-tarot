@@ -64,6 +64,14 @@ export function drawSpread(spreadId, question = "", random = Math.random) {
   };
 }
 
+const SUIT_LABEL = {
+  wands: "drive and projects (Wands)",
+  cups: "feelings and relationships (Cups)",
+  swords: "thoughts and conflict (Swords)",
+  pentacles: "work, body, and material life (Pentacles)",
+  major: "larger life themes (Major Arcana)",
+};
+
 export function narrate(question, spreadName, draws) {
   const lead = question
     ? `You asked: “${question}” This ${spreadName} is a mirror for that question, not a forecast.`
@@ -74,10 +82,36 @@ export function narrate(question, spreadName, draws) {
     return `${draw.position} — ${draw.card.name} (${face}). ${draw.prompt} ${draw.meaning}`;
   });
 
+  const parts = [lead, ...lines];
+
+  if (draws.length >= 2) {
+    const counts = {};
+    for (const d of draws) {
+      const s = d.card.suit;
+      counts[s] = (counts[s] || 0) + 1;
+    }
+    const repeated = Object.entries(counts).filter(([, n]) => n >= 2);
+    if (repeated.length) {
+      const labels = repeated
+        .map(([s, n]) => `${n} cards of ${SUIT_LABEL[s] || s}`)
+        .join("; ");
+      parts.push(
+        `Pattern in this draw: ${labels}. Shared suits often point to the same kind of life theme in this question.`,
+      );
+    }
+    const majors = draws.filter((d) => d.card.arcana === "major").length;
+    if (majors >= 2) {
+      parts.push(
+        `${majors} Major Arcana cards appear — the spread leans toward larger themes rather than a single small detail.`,
+      );
+    }
+  }
+
   const close =
     draws.length >= 3
-      ? "Read the line as one sentence: what shaped this, what is here, and what the pattern is leaning toward. Two cards of the same suit are talking about the same kind of life — will, feeling, thought, or the material world."
+      ? "Read the line as one sentence: what shaped this, what is here, and what the pattern is leaning toward. Treat the future card as a tendency if nothing changes, not a fixed fate."
       : "Sit with the single card before you draw another. Redrawing to get a kinder face teaches the deck to flatter you.";
 
-  return [lead, ...lines, close].join("\n\n");
+  parts.push(close);
+  return parts.join("\n\n");
 }
