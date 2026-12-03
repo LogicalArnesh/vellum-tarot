@@ -51,13 +51,14 @@
             <label for="question">Your question</label>
             <textarea
               id="question"
-              maxlength="240"
+              maxlength="500"
               placeholder="What do I need to understand about this, not what will happen?"
             ></textarea>
 
             <p style="margin: 1rem 0 0; font-weight: 600; font-size: 0.9rem">Spread</p>
             <div id="spreads" class="spread-list"></div>
             <button type="button" class="btn btn-ghost" id="suggest-spread">Suggest a spread from my question</button>
+            <p class="analyse-hint" id="analyse-hint"></p>
             <button type="button" class="btn" id="draw">Draw 3 cards</button>
 
             <ol class="howto">
