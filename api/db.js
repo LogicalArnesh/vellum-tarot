@@ -4,7 +4,9 @@
  * Never commit tokens.
  */
 
-const DB_URL = (process.env.TURSO_DATABASE_URL || "").replace(/\/$/, "");
+const DB_URL = (process.env.TURSO_DATABASE_URL || "")
+  .replace(/^libsql:\/\//, "https://")
+  .replace(/\/$/, "");
 const TOKEN = process.env.TURSO_AUTH_TOKEN || "";
 
 export function dbConfigured() {
