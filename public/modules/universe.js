@@ -176,7 +176,8 @@ function renderDreams(el) {
       const res = await fetch("/api/dream", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dreamText: el.querySelector("#dream-text")?.value || "", context: el.querySelector("#dream-ctx")?.value || "", sessionId: sessionId() }) });
       const data = await res.json();
-      out.innerHTML = `<article class="uni-card"><h3>Reflection</h3>${String(data.interpretation || ""split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join("")}</article>`;
+      const paras = String(data.interpretation || "").split(/\n+/).map((p) => `<p>${esc(p)}</p>`).join("");
+      out.innerHTML = `<article class="uni-card"><h3>Reflection</h3>${paras}</article>`;
     } catch { out.innerHTML = `<p class="uni-empty">Service unavailable.</p>`; }
   });
 }
