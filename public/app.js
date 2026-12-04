@@ -77,7 +77,7 @@ function updateDrawLabel() {
 function suggestSpread(question) {
   const q = question.toLowerCase().trim();
   if (!q) return "ppf";
-  if (/\b(or\b|versus|\bvs\b|choose between|which (one|option|path)|option a|option b b)\b/.test(q)) return "choice";
+  if (/\b(or\b|versus|\bvs\b|choose between|which (one|option|path)|option a|option b)\b/.test(q)) return "choice";
   if (/\b(heal|move on|moving on|breakup|break-up|heartbroken|grief|loss|recover|let go|closure)\b/.test(q)) return "heal";
   if (/\b(love|crush|dating|relationship|partner|boyfriend|girlfriend|husband|wife|romance|marriage|soulmate|feelings for)\b/.test(q)) {
     if (/\b(future|long[-\s]?term|will we|could we|path|develop|together)\b/.test(q)) return "path";
@@ -95,6 +95,3 @@ function suggestSpread(question) {
   if (q.length < 10) return "one";
   return "ppf";
 }
-
-// NOTE: truncated in intermediate attempt - will fix
-console.error("Vellum app.js incomplete - redeploy pending");
