@@ -6,12 +6,14 @@ const JOURNAL_KEY = "vellum-journal-v1";
 const NOTICE_KEY = "vellum-notice-ok";
 
 function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, """)
-    .replace(/'/g, "&#39;");
+  const map = {
+    "&": "&" + "amp;",
+    "<": "&" + "lt;",
+    ">": "&" + "gt;",
+    '"': "&" + "quot;",
+    "'": "&#39;",
+  };
+  return String(s).replace(/[&<>"']/g, (ch) => map[ch]);
 }
 
 const state = {

@@ -41,7 +41,7 @@
           a qualified professional or local support services.
         </p>
         <div class="age-actions">
-          <button type="button" class="btn" id="notice-continue">I understand — continue</button>
+          <button type="button" class="btn" id="notice-continue" onclick="try{localStorage.setItem('vellum-notice-ok','1');var n=document.getElementById('content-notice');var m=document.getElementById('main-app');if(n)n.hidden=true;if(m)m.hidden=false;}catch(e){}">I understand — continue</button>
         </div>
       </section>
 
