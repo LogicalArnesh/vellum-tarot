@@ -249,7 +249,7 @@ textarea:focus {
   background: color-mix(in srgb, var(--surface) 90%, transparent);
   border: 1px solid var(--border);
   border-radius: 1.15rem;
-  padding: 1.25rem 1.35rem;
+n  padding: 1.25rem 1.35rem;
 }
 #reading h2 {
   font-family: var(--display);
@@ -485,11 +485,11 @@ html.has-pulse body::before {
 }
 
 .ambient {
-  margin: 0.6rem 0 0;
+  margin: 0.85rem 0 0;
   font-size: 0.78rem;
   color: var(--muted);
   letter-spacing: 0.03em;
-  max-width: 40rem;
+  max-width: 48rem;
 }
 
 .mood-box .mood-row,
@@ -531,38 +531,65 @@ html.has-pulse body::before {
   border-style: dashed;
 }
 
-/* Ambient chips */
+
+/* Ambient chips — highlighted live status rings */
 .chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-top: 0.55rem;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
 }
 .chip {
   display: inline-flex;
   align-items: center;
-  padding: 0.28rem 0.7rem;
+  gap: 0.35rem;
+  padding: 0.38rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 88%, transparent);
-  font-size: 0.72rem;
-  letter-spacing: 0.02em;
+  border: 1.5px solid color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
   color: var(--muted);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--primary) 18%, transparent),
+    0 0 18px color-mix(in srgb, var(--primary) 12%, transparent);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
-.chip-time { color: var(--accent); border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
-.chip-place { color: #d7c4a3; }
-.chip-weather { color: #a8c4d0; }
-.chip-mood { color: #c4b8a0; }
+.chip::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.85;
+  flex-shrink: 0;
+  box-shadow: 0 0 6px currentColor;
+}
+.chip-time {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.chip-place { color: #e0d0b4; }
+.chip-weather { color: #b0d4e4; }
+.chip-mood { color: #d4c8a8; }
 .chip-ok {
-  color: #a8c4a0;
-  border-color: color-mix(in srgb, #5a8f6a 45%, var(--border));
-  background: color-mix(in srgb, #3d6b4f 18%, var(--surface));
+  color: #b4d4b0;
+  border-color: color-mix(in srgb, #5a8f6a 55%, var(--border));
+  background: color-mix(in srgb, #3d6b4f 22%, var(--surface));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #5a8f6a 25%, transparent),
+    0 0 16px color-mix(in srgb, #5a8f6a 18%, transparent);
 }
 .chip-warn {
-  color: #e0b090;
-  border-color: color-mix(in srgb, #8a4a3a 40%, var(--border));
-  background: color-mix(in srgb, #8a4a3a 16%, var(--surface));
+  color: #f0c0a0;
+  border-color: color-mix(in srgb, #8a4a3a 50%, var(--border));
+  background: color-mix(in srgb, #8a4a3a 20%, var(--surface));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, #8a4a3a 22%, transparent),
+    0 0 14px color-mix(in srgb, #8a4a3a 15%, transparent);
 }
 
 .ask-box .ask-row {
