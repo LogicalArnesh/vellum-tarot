@@ -1,6 +1,7 @@
 import { SPREAD_LIST } from "../src/spreads.js";
 import { drawSpread, buildCharts } from "../src/draw.js";
 import { copyReport, downloadReportPdf, downloadReportText } from "./share.js";
+import { initUniverse } from "./modules/universe.js";
 
 const JOURNAL_KEY = "vellum-journal-v1";
 const NOTICE_KEY = "vellum-notice-ok";
@@ -180,10 +181,32 @@ function renderReading() {
   });
   $("dl-pdf")?.addEventListener("click", () => downloadReportPdf(r));
   $("dl-txt")?.addEventListener("click", () => downloadReportText(r));
-  $("save-journal")?.addEventListener("click", () => {
+  $("save-journal")?.addEventListener("click", async () => {
     state.journal.unshift({ ...r, savedAt: new Date().toISOString() });
     localStorage.setItem(JOURNAL_KEY, JSON.stringify(state.journal.slice(0, 40)));
     renderJournal();
+    try {
+      await fetch("/api/journal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "save",
+          sessionId: sessionId(),
+          kind: "tarot",
+          title: r.spreadName || "Reading",
+          question: r.question || "",
+          payload: {
+            spreadId: r.spreadId,
+            draws: r.draws,
+            conclusion: r.conclusion,
+            positivity: r.positivity,
+            negativity: r.negativity,
+            futureOutlook: r.futureOutlook,
+            aiInterpretation: r.aiInterpretation,
+          },
+        }),
+      });
+    } catch { /* optional */ }
   });
   $("ask-btn")?.addEventListener("click", askAboutReading);
 }
@@ -395,16 +418,7 @@ async function measureNetSpeed() {
 }
 
 function weatherLabel(code, tempC) {
-  const map = {
-    0: "clear",
-    1: "mainly clear",
-    2: "partly cloudy",
-    3: "overcast",
-    45: "fog",
-    61: "rain",
-    71: "snow",
-    95: "storm",
-  };
+  const map = { 0: "clear", 1: "mainly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 61: "rain", 71: "snow", 95: "storm" };
   const w = map[code] || "mixed sky";
   return tempC != null ? `${Math.round(tempC)}°C · ${w}` : w;
 }
@@ -486,6 +500,7 @@ document.documentElement.classList.add("has-pulse");
 loadLiveContext();
 
 bindNotice();
+try { initUniverse(document.getElementById("universe-root")); } catch (e) { console.warn("universe", e); }
 loadJournal();
 renderSpreads();
 updateDrawLabel();
