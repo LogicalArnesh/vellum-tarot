@@ -457,7 +457,6 @@ textarea:focus {
   .card-wrap { animation: none; }
 }
 
-
 /* Living pulse background */
 html.has-pulse body {
   background:
@@ -530,4 +529,61 @@ html.has-pulse body::before {
 }
 .future-box {
   border-style: dashed;
+}
+
+/* Ambient chips */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.chip-time { color: var(--accent); border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); }
+.chip-place { color: #d7c4a3; }
+.chip-weather { color: #a8c4d0; }
+.chip-mood { color: #c4b8a0; }
+.chip-ok {
+  color: #a8c4a0;
+  border-color: color-mix(in srgb, #5a8f6a 45%, var(--border));
+  background: color-mix(in srgb, #3d6b4f 18%, var(--surface));
+}
+.chip-warn {
+  color: #e0b090;
+  border-color: color-mix(in srgb, #8a4a3a 40%, var(--border));
+  background: color-mix(in srgb, #8a4a3a 16%, var(--surface));
+}
+
+.ask-box .ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.ask-box .field-input { flex: 1 1 12rem; }
+.ask-answer {
+  margin-top: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.analyse-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  min-height: 1.1em;
 }
