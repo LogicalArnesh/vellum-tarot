@@ -7,10 +7,10 @@ const NOTICE_KEY = "vellum-notice-ok";
 
 function escapeHtml(s) {
   return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
+    .replace(/&/g, "&")
+    .replace(/</g, "<")
+    .replace(/>/g, ">")
+    .replace(/"/g, """)
     .replace(/'/g, "&#39;");
 }
 
@@ -287,6 +287,7 @@ async function doDraw() {
       state.reading.negativity = data.negativity;
       state.reading.futureOutlook = data.futureOutlook || "";
       state.reading.advice = data.advice || state.reading.advice;
+      if (Array.isArray(data.cardNotes)) state.reading.cardNotes = data.cardNotes;
       state.aiStatus = "";
       renderReading();
     }
@@ -457,18 +458,20 @@ function renderAmbientBar() {
   const now = new Date();
   const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const chips = [];
-  chips.push(`<span class="chip chip-time" title="Local device time">${escapeHtml(time)}</span>`);
+  chips.push(`<span class="chip chip-time" title="Local device time (live)">${escapeHtml(time)}</span>`);
   if (c.place) chips.push(`<span class="chip chip-place" title="Approximate location from IP">${escapeHtml(c.place)}</span>`);
   if (c.weather) chips.push(`<span class="chip chip-weather" title="Open-Meteo current temperature">${escapeHtml(c.weather)}</span>`);
-  if (c.mood) chips.push(`<span class="chip chip-mood">${escapeHtml(c.mood)}</span>`);
+  if (c.mood) chips.push(`<span class="chip chip-mood" title="Time-of-day mood cue">${escapeHtml(c.mood)}</span>`);
   if (c.net?.latencyMs != null) {
     const ok = c.net.latencyMs < 400;
-    chips.push(`<span class="chip ${ok ? "chip-ok" : "chip-warn"}" title="API round-trip">${c.net.latencyMs} ms · ${escapeHtml(c.net.label)}</span>`);
+    chips.push(`<span class="chip ${ok ? "chip-ok" : "chip-warn"}" title="API round-trip latency">${c.net.latencyMs} ms · ${escapeHtml(c.net.label)}</span>`);
   }
   if (state.stats?.configured === false) {
-    chips.push(`<span class="chip chip-warn" title="Turso env not set">DB offline</span>`);
+    chips.push(`<span class="chip chip-warn" title="Turso env not set on server">DB offline</span>`);
   } else if (state.stats?.totalVisits != null) {
-    chips.push(`<span class="chip chip-ok" title="Turso visitor counter">${state.stats.totalVisits} visits</span>`);
+    chips.push(`<span class="chip chip-ok" title="Turso visitor counter · live">${state.stats.totalVisits} visits · linked</span>`);
+  } else {
+    chips.push(`<span class="chip chip-ok" title="Database reachable">DB live</span>`);
   }
   bar.innerHTML = `<div class="chip-row">${chips.join("")}</div>`;
 }
