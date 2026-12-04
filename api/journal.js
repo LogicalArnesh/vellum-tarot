@@ -17,6 +17,26 @@ async function run(statements) {
   return res.json();
 }
 
+async function ensureJournal() {
+  await ensureSchema();
+  await run([
+    `CREATE TABLE IF NOT EXISTS journal_entries (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT,
+      kind TEXT NOT NULL DEFAULT 'tarot',
+      title TEXT,
+      question TEXT,
+      payload_json TEXT NOT NULL,
+      notes TEXT,
+      favourite INTEGER DEFAULT 0,
+      tags TEXT
+    )`,
+    `CREATE INDEX IF NOT EXISTS idx_journal_session ON journal_entries(session_id)`,
+  ]);
+}
+
 function cors(res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -37,7 +57,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   try {
     if (!dbConfigured()) return res.status(200).json({ ok: false, error: "Database not configured", items: [] });
-    await ensureSchema();
+    await ensureJournal();
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
     const sessionId = String(body.sessionId || "").slice(0, 64);
     const action = String(body.action || "list");
