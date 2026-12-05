@@ -1,9 +1,9 @@
 {
-  "name": "vellum-tarot",
+  "name": "oraclys",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Reflective 78-card tarot table with fair Fisher–Yates draws and classic spreads.",
+  "description": "ORACLYS — professional mystical & self-discovery platform.",
   "scripts": {
     "test": "node --test tests/draw.test.js",
     "start": "npx --yes serve -l 4173 ."
