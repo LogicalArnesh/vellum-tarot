@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "ORACLYS — professional mystical & self-discovery platform.",
+  "description": "ORACLYS — professional mystical and self-discovery platform.",
   "scripts": {
     "test": "node --test tests/draw.test.js",
     "start": "npx --yes serve -l 4173 ."
