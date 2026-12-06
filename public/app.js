@@ -87,14 +87,35 @@ function chartsHtml(charts) {
     </div>`;
 }
 
+function cardImageSrc(d) {
+  const id = d.card?.id || d.cardId || "";
+  if (id) return `./public/cards/${id}.jpg`;
+  const name = d.card?.name || d.cardName || "";
+  const slug = String(name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  return slug ? `./public/cards/${slug}.jpg` : "";
+}
+
 function cardHtml(d) {
   const name = d.card?.name || d.cardName || "Card";
   const orient = d.reversed ? "Reversed" : "Upright";
-  return `<article class="card ${d.reversed ? "reversed" : ""}">
-    <p class="card-pos">${escapeHtml(d.position)}</p>
-    <h3 class="card-name">${escapeHtml(name)}</h3>
-    <p class="card-orient">${orient}</p>
-    <p class="card-meaning">${escapeHtml(d.meaning || "")}</p>
+  const src = cardImageSrc(d);
+  const img = src
+    ? `<img class="card-art ${d.reversed ? "is-rev" : ""}" src="${src}" alt="${escapeHtml(name)}" loading="lazy"
+         onerror="this.closest('article')?.classList.add('art-missing')" />`
+    : "";
+  return `<article class="card has-art ${d.reversed ? "reversed" : ""}">
+    ${img}
+    <div class="card-fallback">
+      <p class="card-pos">${escapeHtml(d.position)}</p>
+      <h3 class="card-name">${escapeHtml(name)}</h3>
+      <p class="card-orient">${orient}</p>
+      <p class="card-meaning">${escapeHtml(d.meaning || "")}</p>
+    </div>
+    <div class="card-caption">
+      <span class="card-pos">${escapeHtml(d.position)}</span>
+      <strong class="card-name">${escapeHtml(name)}</strong>
+      <span class="card-orient">${orient}</span>
+    </div>
   </article>`;
 }
 
@@ -159,16 +180,25 @@ function renderReading() {
       <h2>Ask about this reading</h2>
       <p class="report-hint">Plain-language follow-up. Does not redraw cards.</p>
       <div class="ask-row">
-        <input class="field-input" id="ask-input" maxlength="300" placeholder="e.g. Is this more positive or cautious for my question?" />
+        <input class="field-input" id="ask-input" maxlength="2000" placeholder="e.g. Is this more positive or cautious for my question?" />
         <button type="button" class="btn btn-ghost" id="ask-btn">Ask AI</button>
       </div>
       <div class="ask-answer" id="ask-answer" hidden></div>
     </div>
-    <div class="actions">
+    <div class="actions email-actions">
       <button type="button" class="btn btn-ghost" id="copy-report">Copy report</button>
       <button type="button" class="btn btn-ghost" id="dl-pdf">Download PDF</button>
       <button type="button" class="btn btn-ghost" id="dl-txt">Download text</button>
       <button type="button" class="btn btn-ghost" id="save-journal">Save to journal</button>
+    </div>
+    <div class="email-box explain-box">
+      <h2>Email this reading</h2>
+      <p class="report-hint">Sends a branded HTML email with a PDF attachment.</p>
+      <div class="ask-row">
+        <input class="field-input" id="email-to" type="email" maxlength="120" placeholder="you@example.com" />
+        <button type="button" class="btn" id="email-report">Send email</button>
+      </div>
+      <p class="analyse-hint" id="email-status"></p>
     </div>`;
 
   $("copy-report")?.addEventListener("click", async () => {
@@ -207,6 +237,38 @@ function renderReading() {
         }),
       });
     } catch { /* optional */ }
+  });
+  $("email-report")?.addEventListener("click", async () => {
+    const status = $("email-status");
+    const email = ($("email-to")?.value || "").trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (status) status.textContent = "Enter a valid email address.";
+      return;
+    }
+    if (status) status.textContent = "Sending…";
+    try {
+      const res = await fetch("/api/send-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          question: r.question,
+          spreadName: r.spreadName,
+          draws: r.draws,
+          interpretation: r.aiInterpretation,
+          conclusion: r.conclusion,
+          positivity: r.positivity,
+          negativity: r.negativity,
+          futureOutlook: r.futureOutlook,
+          advice: r.advice,
+          charts: r.charts,
+        }),
+      });
+      const data = await res.json();
+      if (status) status.textContent = data.ok ? "Sent. Check inbox (and spam)." : (data.error || "Send failed.");
+    } catch {
+      if (status) status.textContent = "Could not reach the email service.";
+    }
   });
   $("ask-btn")?.addEventListener("click", askAboutReading);
 }
@@ -298,6 +360,7 @@ async function doDraw() {
         draws: drawn.draws.map((d) => ({
           position: d.position,
           cardName: d.card?.name || d.cardName,
+          cardId: d.card?.id,
           reversed: !!d.reversed,
           meaning: d.meaning,
         })),
@@ -509,11 +572,3 @@ renderJournal();
 
 el.draw?.addEventListener("click", doDraw);
 el.suggestSpread?.addEventListener("click", suggestFromQuestion);
-
-let analyseTimer;
-el.question?.addEventListener("input", () => {
-  clearTimeout(analyseTimer);
-  analyseTimer = setTimeout(() => {
-    if (el.question.value.trim().length > 12) suggestFromQuestion();
-  }, 900);
-});
