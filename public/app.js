@@ -1,6 +1,6 @@
 import { SPREAD_LIST } from "../src/spreads.js";
 import { drawSpread, buildCharts } from "../src/draw.js";
-import { copyReport, downloadReportPdf, downloadReportTextText } from "./share.js";
+import { copyReport, downloadReportPdf, downloadReportText } from "./share.js";
 import { initUniverse } from "./modules/universe.js";
 import { apiFetch, bootAccess } from "./access-client.js";
 
@@ -10,7 +10,7 @@ const NOTICE_KEY = "vellum-notice-ok";
 function escapeHtml(s) {
   const map = {
     "&": "&" + "amp;",
-    "": "&" + "lt;",
+    "<": "&" + "lt;",
     ">": "&" + "gt;",
     '"': "&" + "quot;",
     "'": "&#39;",
