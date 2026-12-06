@@ -1,7 +1,8 @@
 import { SPREAD_LIST } from "../src/spreads.js";
 import { drawSpread, buildCharts } from "../src/draw.js";
-import { copyReport, downloadReportPdf, downloadReportText } from "./share.js";
+import { copyReport, downloadReportPdf, downloadReportTextText } from "./share.js";
 import { initUniverse } from "./modules/universe.js";
+import { apiFetch, bootAccess } from "./access-client.js";
 
 const JOURNAL_KEY = "vellum-journal-v1";
 const NOTICE_KEY = "vellum-notice-ok";
@@ -9,7 +10,7 @@ const NOTICE_KEY = "vellum-notice-ok";
 function escapeHtml(s) {
   const map = {
     "&": "&" + "amp;",
-    "<": "&" + "lt;",
+    "": "&" + "lt;",
     ">": "&" + "gt;",
     '"': "&" + "quot;",
     "'": "&#39;",
@@ -216,7 +217,7 @@ function renderReading() {
     localStorage.setItem(JOURNAL_KEY, JSON.stringify(state.journal.slice(0, 40)));
     renderJournal();
     try {
-      await fetch("/api/journal", {
+      await apiFetch("/api/journal", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -247,7 +248,7 @@ function renderReading() {
     }
     if (status) status.textContent = "Sending…";
     try {
-      const res = await fetch("/api/send-report", {
+      const res = await apiFetch("/api/send-report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -282,7 +283,7 @@ async function askAboutReading() {
   out.hidden = false;
   out.textContent = "Thinking…";
   try {
-    const res = await fetch("/api/ask", {
+    const res = await apiFetch("/api/ask", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -350,7 +351,7 @@ async function doDraw() {
     renderReading();
     state.aiStatus = "Interpreting…";
     renderReading();
-    const res = await fetch("/api/interpret", {
+    const res = await apiFetch("/api/interpret", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -380,7 +381,7 @@ async function doDraw() {
       renderReading();
     }
     try {
-      await fetch("/api/save-reading", {
+      await apiFetch("/api/save-reading", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -408,7 +409,7 @@ async function suggestFromQuestion() {
   }
   el.analyseHint.textContent = "Analysing…";
   try {
-    const res = await fetch("/api/analyse-question", {
+    const res = await apiFetch("/api/analyse-question", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question: q }),
@@ -563,12 +564,16 @@ document.documentElement.classList.add("has-pulse");
 loadLiveContext();
 
 bindNotice();
-try { initUniverse(document.getElementById("universe-root")); } catch (e) { console.warn("universe", e); }
-loadJournal();
-renderSpreads();
-updateDrawLabel();
-renderReading();
-renderJournal();
+(async () => {
+  const unlocked = await bootAccess(NOTICE_KEY);
+  if (!unlocked) return;
+  try { initUniverse(document.getElementById("universe-root")); } catch (e) { console.warn("universe", e); }
+  loadJournal();
+  renderSpreads();
+  updateDrawLabel();
+  renderReading();
+  renderJournal();
+})();
 
 el.draw?.addEventListener("click", doDraw);
 el.suggestSpread?.addEventListener("click", suggestFromQuestion);
