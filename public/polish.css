@@ -129,3 +129,6 @@ header h1 {
   padding-right: 0.25rem;
   scrollbar-width: thin;
 }
+.access-gate { max-width: 28rem; }
+.access-form { display: grid; gap: 0.55rem; margin-top: 1rem; }
+.access-form .btn { margin-top: 0.35rem; width: 100%; }
