@@ -18,7 +18,7 @@
           <p class="kicker">A MIRROR, NOT A FORECAST</p>
           <h1>ORACLYS</h1>
           <p class="lede">Tarot, numbers, stars, dreams, and the moon — reflective tools for self-discovery.</p>
-          <p class="powered">Professional mystical platform</p>
+          <p class="powered">Choose a studio below · one focus at a time</p>
           <p class="ambient" id="ambient-bar" aria-live="polite">Tuning the table…</p>
         </div>
       </header>
@@ -40,19 +40,22 @@
                 <section class="panel">
                   <div>
                     <label for="question">Your question</label>
-                    <textarea id="question" maxlength="500" placeholder="What do I need to understand about this, not what will happen?"></textarea>
+                    <textarea id="question" placeholder="What do I need to understand about this, not what will happen?"></textarea>
                     <p style="margin: 1rem 0 0; font-weight: 600; font-size: 0.9rem">Spread</p>
                     <div id="spreads" class="spread-list"></div>
                     <button type="button" class="btn btn-ghost" id="suggest-spread">Suggest a spread from my question</button>
                     <p class="analyse-hint" id="analyse-hint"></p>
                     <button type="button" class="btn" id="draw">Draw 3 cards</button>
-                    <ol class="howto">
-                      <li><span>1</span> Ask an open question.</li>
-                      <li><span>2</span> Match the spread to the depth.</li>
-                      <li><span>3</span> Read the position first, then the card.</li>
-                      <li><span>4</span> Read the line as one sentence.</li>
-                      <li><span>5</span> Reversed is the same symbol under strain — not a curse.</li>
-                    </ol>
+                    <details class="howto-details">
+                      <summary>How to read</summary>
+                      <ol class="howto">
+                        <li><span>1</span> Ask an open question.</li>
+                        <li><span>2</span> Match the spread to the depth.</li>
+                        <li><span>3</span> Read the position first, then the card.</li>
+                        <li><span>4</span> Read the line as one sentence.</li>
+                        <li><span>5</span> Reversed is the same symbol under strain — not a curse.</li>
+                      </ol>
+                    </details>
                   </div>
                   <div>
                     <div id="table" class="cloth"></div>
