@@ -40,13 +40,15 @@ AI **never** chooses the cards. It only interprets cards already drawn.
 
 ```text
 OPENAI_API_KEY=
-XAI_API_KEY=              # optional fallback
-SMTP_USER=                # or GMAIL_USER
-SMTP_PASS=                # or GMAIL_APP_PASSWORD
-SMTP_FROM=                # optional
-TURSO_DATABASE_URL=       # libsql://...
+XAI_API_KEY=
+SMTP_USER=
+SMTP_PASS=
+SMTP_FROM=
+TURSO_DATABASE_URL=
 TURSO_AUTH_TOKEN=
 ```
+
+Set any other keys your deployment already uses in the host dashboard only. Never commit real secrets.
 
 Without SMTP, the rest of the app still works; email returns a clear configuration error.
 
@@ -77,8 +79,8 @@ API routes (`/api/*`) run on Vercel. For full AI/email locally, use `vercel dev`
 
 ```text
 index.html
-public/app.js          # tarot UI, ambient bar, email send
-public/share.js        # client PDF / text export
+public/app.js
+public/share.js
 public/styles.css
 public/modules/universe.js
 src/deck.js draw.js spreads.js
@@ -98,8 +100,6 @@ Already configured for Vercel (`vercel.json` → output `.`).
 1. Push to `main`  
 2. Set env vars in the Vercel project  
 3. Redeploy  
-
-To rename this GitHub repo: **Settings → General → Repository name** (e.g. `oraclys`).
 
 ---
 
