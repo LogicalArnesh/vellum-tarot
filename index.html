@@ -19,11 +19,22 @@
           <p class="kicker">A MIRROR, NOT A FORECAST</p>
           <h1>ORACLYS</h1>
           <p class="lede">Tarot, numbers, stars, dreams, and the moon — reflective tools for self-discovery.</p>
-          <p class="powered">Choose a studio below · one focus at a time</p>
+          <p class="powered">Private access · one studio at a time</p>
           <p class="ambient" id="ambient-bar" aria-live="polite">Tuning the table…</p>
         </div>
       </header>
-      <section id="content-notice" class="age-gate">
+      <section id="access-gate" class="age-gate access-gate">
+        <p class="kicker">PRIVATE ACCESS</p>
+        <h2>ORACLYS is locked</h2>
+        <p class="lede">Enter the access password to use this table. The password is not stored in the public repo.</p>
+        <form id="access-form" class="access-form" autocomplete="current-password">
+          <label for="access-password">Password</label>
+          <input class="field-input" id="access-password" type="password" name="password" required placeholder="Access password" />
+          <button type="submit" class="btn" id="access-submit">Unlock</button>
+        </form>
+        <p class="analyse-hint" id="access-status" role="status"></p>
+      </section>
+      <section id="content-notice" class="age-gate" hidden>
         <p class="kicker">CONTENT NOTICE</p>
         <h2>Reflective material</h2>
         <p class="lede">ORACLYS offers symbolic tools for reflection and entertainment — not medical, legal, financial, or crisis advice.</p>
