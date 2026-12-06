@@ -1,14 +1,20 @@
 const ACCESS_TOKEN_KEY = "oraclys-access-token";
 
 export function getAccessToken() {
-  try { return localStorage.getItem(ACCESS_TOKEN_KEY) || ""; } catch { return ""; }
+  try {
+    return localStorage.getItem(ACCESS_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
 }
 
 export function setAccessToken(token) {
   try {
     if (token) localStorage.setItem(ACCESS_TOKEN_KEY, token);
     else localStorage.removeItem(ACCESS_TOKEN_KEY);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 export async function apiFetch(url, options = {}) {
@@ -69,7 +75,7 @@ export async function verifyAccessSession() {
   }
 }
 
-export function bindAccessGate(NOTICE_KEY) {
+export function bindAccessGate(NOTICE_KEY, onUnlock) {
   const form = document.getElementById("access-form");
   const status = document.getElementById("access-status");
   form?.addEventListener("submit", async (e) => {
@@ -105,14 +111,19 @@ export function bindAccessGate(NOTICE_KEY) {
         if (notice) notice.hidden = false;
         if (main) main.hidden = true;
       }
+      try {
+        if (typeof onUnlock === "function") onUnlock();
+      } catch (err) {
+        console.warn("onUnlock", err);
+      }
     } catch {
       if (status) status.textContent = "Could not reach the service.";
     }
   });
 }
 
-export async function bootAccess(NOTICE_KEY) {
-  bindAccessGate(NOTICE_KEY);
+export async function bootAccess(NOTICE_KEY, onUnlock) {
+  bindAccessGate(NOTICE_KEY, onUnlock);
   const ok = await verifyAccessSession();
   if (!ok) {
     setAccessToken("");
