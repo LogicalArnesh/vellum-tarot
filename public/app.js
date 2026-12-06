@@ -123,12 +123,12 @@ function cardHtml(d) {
 function renderReading() {
   const r = state.reading;
   if (!r) {
-    el.table.innerHTML = `
+    if (el.table) el.table.innerHTML = `
       <div class="empty">
         <p class="kicker">THE TABLE IS CLEAR</p>
         <p>Shuffle is Fisher–Yates. Readings are symbolic reflections, not forecasts.</p>
       </div>`;
-    el.reading.hidden = true;
+    if (el.reading) el.reading.hidden = true;
     return;
   }
   const grid = r.spreadId === "celtic" ? "grid-celtic" : "grid-row";
@@ -307,6 +307,7 @@ async function askAboutReading() {
 }
 
 function renderSpreads() {
+  if (!el.spreads) return;
   el.spreads.innerHTML = SPREAD_LIST.map(
     (s) => `
     <label class="spread-option ${state.spreadId === s.id ? "active" : ""}">
@@ -326,14 +327,14 @@ function renderSpreads() {
 function updateDrawLabel() {
   const s = SPREAD_LIST.find((x) => x.id === state.spreadId);
   const n = s?.positions?.length || 3;
-  el.draw.textContent = `Draw ${n} card${n === 1 ? "" : "s"}`;
+  if (el.draw) el.draw.textContent = `Draw ${n} card${n === 1 ? "" : "s"}`;
 }
 
 async function doDraw() {
-  const question = el.question.value.trim();
+  const question = (el.question?.value || "").trim();
   const spread = SPREAD_LIST.find((x) => x.id === state.spreadId);
   if (!spread) return;
-  el.draw.disabled = true;
+  if (el.draw) el.draw.disabled = true;
   state.aiStatus = "Drawing…";
   try {
     const drawn = drawSpread(spread.id);
@@ -397,17 +398,17 @@ async function doDraw() {
     state.aiStatus = "Draw failed.";
     renderReading();
   } finally {
-    el.draw.disabled = false;
+    if (el.draw) el.draw.disabled = false;
   }
 }
 
 async function suggestFromQuestion() {
-  const q = el.question.value.trim();
+  const q = (el.question?.value || "").trim();
   if (!q) {
-    el.analyseHint.textContent = "Write a question first.";
+    if (el.analyseHint) el.analyseHint.textContent = "Write a question first.";
     return;
   }
-  el.analyseHint.textContent = "Analysing…";
+  if (el.analyseHint) el.analyseHint.textContent = "Analysing…";
   try {
     const res = await apiFetch("/api/analyse-question", {
       method: "POST",
@@ -419,12 +420,12 @@ async function suggestFromQuestion() {
       state.spreadId = data.suggestedSpreadId;
       renderSpreads();
       updateDrawLabel();
-      el.analyseHint.textContent = data.reason || `Suggested: ${data.suggestedSpreadId}`;
-    } else {
+      if (el.analyseHint) el.analyseHint.textContent = data.reason || `Suggested: ${data.suggestedSpreadId}`;
+    } else if (el.analyseHint) {
       el.analyseHint.textContent = "Could not suggest a spread.";
     }
   } catch {
-    el.analyseHint.textContent = "Analyse endpoint unavailable.";
+    if (el.analyseHint) el.analyseHint.textContent = "Analyse endpoint unavailable.";
   }
 }
 
@@ -532,8 +533,8 @@ async function loadLiveContext() {
 }
 
 function renderAmbientBar() {
-  const bar = document.getElementById("ambient-bar");
-  if (!bar) return;
+  const barEl = document.getElementById("ambient-bar");
+  if (!barEl) return;
   const c = state.liveContext || {};
   const now = new Date();
   const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -553,7 +554,7 @@ function renderAmbientBar() {
   } else {
     chips.push(`<span class="chip chip-ok" title="Database reachable">DB live</span>`);
   }
-  bar.innerHTML = `<div class="chip-row">${chips.join("")}</div>`;
+  barEl.innerHTML = `<div class="chip-row">${chips.join("")}</div>`;
 }
 
 setInterval(() => {
@@ -563,16 +564,23 @@ setInterval(() => {
 document.documentElement.classList.add("has-pulse");
 loadLiveContext();
 
-bindNotice();
-(async () => {
-  const unlocked = await bootAccess(NOTICE_KEY);
-  if (!unlocked) return;
-  try { initUniverse(document.getElementById("universe-root")); } catch (e) { console.warn("universe", e); }
+function startStudio() {
+  try {
+    initUniverse(document.getElementById("universe-root"));
+  } catch (e) {
+    console.warn("universe", e);
+  }
   loadJournal();
   renderSpreads();
   updateDrawLabel();
   renderReading();
   renderJournal();
+}
+
+bindNotice();
+(async () => {
+  const unlocked = await bootAccess(NOTICE_KEY, startStudio);
+  if (unlocked) startStudio();
 })();
 
 el.draw?.addEventListener("click", doDraw);
