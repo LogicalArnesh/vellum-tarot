@@ -9,7 +9,7 @@ export default async function handler(req, res) {
       return res.status(503).json({
         ok: false,
         configured: false,
-        error: "ACCESS_PASSWORD is not set on the server.",
+        error: "Service unavailable.",
       });
     }
     const denied = requireAccess(req);
@@ -23,7 +23,7 @@ export default async function handler(req, res) {
     return res.status(503).json({
       ok: false,
       configured: false,
-      error: "ACCESS_PASSWORD is not set on the server. Add it in Vercel → Settings → Environment Variables.",
+      error: "Service unavailable.",
     });
   }
 
@@ -31,10 +31,10 @@ export default async function handler(req, res) {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
     const password = body.password ?? body.pass ?? "";
     if (!passwordMatches(password)) {
-      return res.status(401).json({ ok: false, error: "Incorrect password." });
+      return res.status(401).json({ ok: false, error: "Invalid session code." });
     }
     const token = expectedToken();
-    return res.status(200).json({ ok: true, token, message: "Access granted." });
+    return res.status(200).json({ ok: true, token, message: "OK" });
   } catch {
     return res.status(400).json({ ok: false, error: "Invalid request." });
   }

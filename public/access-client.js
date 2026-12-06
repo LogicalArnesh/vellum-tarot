@@ -33,7 +33,7 @@ export async function apiFetch(url, options = {}) {
     if (notice) notice.hidden = true;
     if (main) main.hidden = true;
     const status = document.getElementById("access-status");
-    if (status) status.textContent = "Session expired. Enter the password again.";
+    if (status) status.textContent = "Session ended. Enter the code again.";
   }
   return res;
 }
@@ -76,7 +76,7 @@ export function bindAccessGate(NOTICE_KEY) {
     e.preventDefault();
     const password = (document.getElementById("access-password")?.value || "").trim();
     if (!password) {
-      if (status) status.textContent = "Enter the password.";
+      if (status) status.textContent = "Enter the session code.";
       return;
     }
     if (status) status.textContent = "Checking…";
@@ -88,7 +88,7 @@ export function bindAccessGate(NOTICE_KEY) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.ok || !data.token) {
-        if (status) status.textContent = data.error || "Incorrect password.";
+        if (status) status.textContent = data.error || "Invalid session code.";
         return;
       }
       setAccessToken(data.token);
@@ -106,7 +106,7 @@ export function bindAccessGate(NOTICE_KEY) {
         if (main) main.hidden = true;
       }
     } catch {
-      if (status) status.textContent = "Could not reach the access service.";
+      if (status) status.textContent = "Could not reach the service.";
     }
   });
 }

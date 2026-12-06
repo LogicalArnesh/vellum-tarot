@@ -1,7 +1,5 @@
 /**
  * Shared access gate for ORACLYS APIs.
- * Set ACCESS_PASSWORD in Vercel env (never commit it).
- * Optional ACCESS_SECRET hardens the session token.
  */
 import crypto from "crypto";
 
@@ -49,7 +47,7 @@ export function requireAccess(req) {
     return {
       status: 503,
       body: {
-        error: "Access is locked. Set ACCESS_PASSWORD in the server environment.",
+        error: "Service unavailable.",
         code: "ACCESS_NOT_CONFIGURED",
       },
     };
@@ -59,7 +57,7 @@ export function requireAccess(req) {
   if (!token || !expected || !timingSafeEqualStr(token, expected)) {
     return {
       status: 401,
-      body: { error: "Password required or session expired.", code: "UNAUTHORIZED" },
+      body: { error: "Unauthorized.", code: "UNAUTHORIZED" },
     };
   }
   return null;
